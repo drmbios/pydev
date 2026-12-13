@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pydev-evidence-tools"
-version = "1.0.0"
+version = "2.0.0"
 description = "Structured adapters and MCP tools for the pydev system utilities"
 requires-python = ">=3.9"
 dependencies = []
@@ -17,7 +17,9 @@ pydev-ai = "pydev_ai.cli:main"
 pydev-mcp = "pydev_ai.mcp_server:main"
 
 [tool.setuptools]
+package-dir = {"" = "python"}
 py-modules = ["antivermis", "autostartx", "coreinfo", "linkscan", "lsx", "pycommon", "stringsx"]
 
 [tool.setuptools.packages.find]
+where = ["python"]
 include = ["pydev_ai*"]

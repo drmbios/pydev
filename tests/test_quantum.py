@@ -1,4 +1,5 @@
 """Cross-edition circuit, bounds, PQ interoperability, and failure tests."""
+import _pathsetup  # noqa: F401  (adds python/ to sys.path)
 import os
 from pathlib import Path
 import random
@@ -22,11 +23,12 @@ class QuantumTools(unittest.TestCase):
         self.path = Path(self.tmp.name)
 
     def commands(self, name):
-        commands = [[sys.executable,str(ROOT/(name+'.py'))]]
-        if (ROOT/'bin'/name).exists():
-            commands.append([str(ROOT/'bin'/name)])
-        elif os.environ.get('PYDEV_REQUIRE_PQ'):
-            self.fail('required C binary missing')
+        commands = [[sys.executable,str(ROOT/'python'/(name+'.py'))]]
+        for edition, directory in (('C', _pathsetup.C_BIN), ('Rust', _pathsetup.RUST_BIN)):
+            if (directory/name).exists():
+                commands.append([str(directory/name)])
+            elif os.environ.get('PYDEV_REQUIRE_PQ') and edition == 'C':
+                self.fail('required C binary missing')
         return commands
 
     def run_tool(self, command, *args, env=None, code=0):

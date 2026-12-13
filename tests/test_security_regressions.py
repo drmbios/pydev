@@ -1,5 +1,6 @@
 """Regression tests for bounded scanning, redaction, and evidence integrity."""
 
+import _pathsetup  # noqa: F401  (adds python/ to sys.path)
 import contextlib
 import io
 import json
@@ -132,7 +133,7 @@ class SecurityRegressionTests(unittest.TestCase):
             self.assertEqual(lsx.list_entries(Path(directory), size_sort=True, reverse=True)[0][0], "small")
 
     def test_c_oversized_scan_reports_incomplete(self):
-        binary = Path(__file__).resolve().parents[1] / "bin/antivermis"
+        binary = Path(__file__).resolve().parents[1] / "bin/c/antivermis"
         if not binary.exists(): self.skipTest("C tools are not built")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "large"

@@ -1,5 +1,6 @@
 """Regression tests for the reusable application logic."""
 
+import _pathsetup  # noqa: F401  (adds python/ to sys.path)
 import json
 import os
 import random
