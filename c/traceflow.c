@@ -1,11 +1,18 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include "cli.h"
 #include "syscall_names.h"
 
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static const struct pydev_tool tool = {"traceflow", "COMMAND [ARG...]",
+    "Launch COMMAND as a traced child (Linux x86-64 only) and print a tree of its system calls, "
+    "return values, process creation, exec events and exit statuses. Signals sent to the traced "
+    "processes (including SIGSTOP and SIGTRAP) are delivered unchanged. Existing processes are "
+    "never attached to; at most 4096 processes are tracked."};
 
 #if defined(__linux__) && defined(__x86_64__)
 #include <signal.h>
@@ -22,6 +29,7 @@ struct traced_process {
     pid_t parent;
     unsigned depth;
     int entering;
+    int initial_stop; /* auto-attached child: its first SIGSTOP comes from ptrace */
     long syscall_number;
 };
 
@@ -46,6 +54,7 @@ static struct traced_process *add_process(pid_t pid, pid_t parent) {
     result->parent = parent;
     result->depth = parent_process ? parent_process->depth + 1U : 0U;
     result->entering = 1;
+    result->initial_stop = parent != 0;
     result->syscall_number = -1;
     return result;
 }
@@ -142,8 +151,16 @@ static int trace_loop(pid_t root) {
                     indent(process->depth);
                     printf("+- pid=%ld exec\n", (long)pid);
                 }
-            } else if (stop_signal != SIGSTOP && stop_signal != SIGTRAP) {
-                deliver = stop_signal;
+            } else {
+                /* With PTRACE_O_TRACESYSGOOD, syscall stops are SIGTRAP|0x80 and
+                   events carry a code, so this is a real signal (or a group-stop).
+                   PTRACE_GETSIGINFO fails with EINVAL only for a group-stop, which
+                   must not be re-sent. The attach SIGSTOP of a new child is the
+                   one signal that ptrace itself generated and is suppressed. */
+                siginfo_t info;
+                if (ptrace(PTRACE_GETSIGINFO, pid, NULL, &info) == -1) deliver = 0;
+                else if (stop_signal == SIGSTOP && process->initial_stop) process->initial_stop = 0;
+                else deliver = stop_signal;
             }
         }
         if (resume(pid, deliver) != 0) return 1;
@@ -156,10 +173,8 @@ int main(int argc, char **argv) {
     int status;
     long options = PTRACE_O_TRACESYSGOOD | PTRACE_O_TRACEFORK | PTRACE_O_TRACEVFORK |
                    PTRACE_O_TRACECLONE | PTRACE_O_TRACEEXEC | PTRACE_O_TRACEEXIT;
-    if (argc < 2) {
-        fprintf(stderr, "usage: %s COMMAND [ARG...]\n", argv[0]);
-        return 2;
-    }
+    pydev_cli_begin(&tool, argc, argv);
+    if (argc < 2) pydev_usage(&tool);
     child = fork();
     if (child == -1) {
         fprintf(stderr, "traceflow: fork: %s\n", strerror(errno));
@@ -182,13 +197,16 @@ int main(int argc, char **argv) {
         return 1;
     }
     (void)add_process(child, 0);
-    printf("pid=%ld %s\n", (long)child, argv[1]);
+    printf("pid=%ld ", (long)child);
+    pydev_fputs_escaped(stdout, argv[1]);
+    putchar('\n');
     if (resume(child, 0) != 0) return 1;
     return trace_loop(child);
 }
 
 #else
-int main(void) {
+int main(int argc, char **argv) {
+    pydev_cli_begin(&tool, argc, argv);
     fputs("traceflow: supported on Linux x86-64 only\n", stderr);
     return 1;
 }

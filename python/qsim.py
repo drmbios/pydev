@@ -1,7 +1,16 @@
-"""Small ideal statevector simulator; CPU only, no physical QPU backend."""
+"""Print the ideal computational-basis probabilities of a restricted OpenQASM 2 circuit.
+
+The circuit is accepted as by qasmcheck, with at most 10 qubits; one row is printed per basis
+state with bit order q[n-1]..q[0]. This is a small CPU statevector simulator: no hardware, noise
+or shots are modelled. Invalid or over-budget input exits with status 2. See docs/QUANTUM.md.
+"""
 import math
 import sys
+
+from pycommon import fail, tool_parser, run_tool
 from quantum import load, SIM_QUBITS
+
+NAME = "qsim"
 
 def simulate(n, gates):
     if not 1 <= n <= SIM_QUBITS or len(gates) > 2048:
@@ -27,18 +36,20 @@ def simulate(n, gates):
                 state[i] *= {'z': -1, 's': 1j, 't': complex(r,r)}[name]
     return [v.real*v.real + v.imag*v.imag for v in state]
 
-def main():
+def main(argv=None):
+    parser = tool_parser(NAME, "FILE", __doc__)
+    parser.add_argument("file", help="restricted OpenQASM 2 circuit")
+    args = parser.parse_args(argv)
     try:
-        if len(sys.argv) != 2:
-            raise ValueError("usage: qsim.py FILE")
-        n, gates, _ = load(sys.argv[1])
-        probabilities = simulate(n,gates)
-        print('# ideal probabilities; bit order q[n-1]..q[0]; no hardware/noise/shots')
-        for i,p in enumerate(probabilities):
-            print(f'{i:0{n}b} {p:.12f}')
-        return 0
-    except (OSError, ValueError) as exc:
-        print(str(exc), file=sys.stderr)
-        return 2
+        n, gates, _ = load(args.file)
+        probabilities = simulate(n, gates)
+    except (OSError, ValueError, UnicodeError) as exc:
+        return fail(NAME, exc, 2)
+    print('# ideal probabilities; bit order q[n-1]..q[0]; no hardware/noise/shots')
+    for i, p in enumerate(probabilities):
+        print(f'{i:0{n}b} {p:.12f}')
+    return 0
+
+
 if __name__ == '__main__':
-    raise SystemExit(main())
+    run_tool(main)

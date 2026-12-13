@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #define _DARWIN_C_SOURCE
 #include "pqcommon.h"
+#include "cli.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -27,9 +28,15 @@ int main(int argc, char **argv) {
     struct stat info;
     char *gen[] = {"openssl","genpkey","-provider","default","-algorithm",NULL,NULL};
     char *pub[] = {"openssl","pkey","-provider","default","-pubout",NULL};
-    if (argc != 3 || !pq_algorithm(argv[1])) {
-        fputs("usage: pqkey {ML-KEM-768|ML-KEM-1024|ML-DSA-65|ML-DSA-87} NEW_DIRECTORY\n",stderr); return 2;
-    }
+    static const struct pydev_tool tool = {"pqkey", "{ML-KEM-768|ML-KEM-1024|ML-DSA-65|ML-DSA-87} NEW_DIRECTORY",
+        "Generate a post-quantum key pair with OpenSSL 3.5+ (default provider) as private.pem "
+        "(UNENCRYPTED) and public.pem, mode 0600, in a new owner-only directory that must not "
+        "already exist. Nothing existing is overwritten and there is no classical fallback: if the "
+        "algorithm is unavailable the command fails with status 2 and keeps any partial output for "
+        "inspection."};
+    pydev_cli_begin(&tool, argc, argv);
+    if (argc != 3) pydev_usage(&tool);
+    if (!pq_algorithm(argv[1])) pydev_usage_error(&tool, "unsupported algorithm");
     gen[5] = argv[1];
     umask(077);
     if (mkdir(argv[2],0700)) { perror("new key directory"); goto done; }

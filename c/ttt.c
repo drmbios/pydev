@@ -3,6 +3,8 @@
 #include <string.h>
 #include <errno.h>
 
+#include "cli.h"
+
 static const int wins[8][3] = {
     {0,1,2},{3,4,5},{6,7,8},{0,3,6},{1,4,7},{2,5,8},{0,4,8},{2,4,6}
 };
@@ -24,19 +26,23 @@ static void draw(const char board[9]) {
     }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
     char board[9] = {0}, line[64], player = 'X';
     int turns = 0;
+    static const struct pydev_tool tool = {"ttt", "",
+        "Play two-player tic-tac-toe. Players X and O alternately type a cell number from 1 to 9 on "
+        "standard input; lines longer than 62 characters or containing NUL bytes are rejected. "
+        "Exits with status 1 if input ends early."};
+    pydev_cli_begin(&tool, argc, argv);
+    if (argc != 1) pydev_usage(&tool);
     while (!winner(board) && turns < 9) {
         long position; char *end;
+        int status;
         draw(board); printf("Player %c, choose 1-9: ", player); fflush(stdout);
-        if (!fgets(line, sizeof line, stdin)) { fputs("input ended\n", stderr); return 1; }
-        if (!strchr(line, '\n') && !feof(stdin)) {
-            int character;
-            while ((character = getchar()) != '\n' && character != EOF) {}
-            puts("Invalid position: input is too long.");
-            continue;
-        }
+        status = pydev_read_line(stdin, line, sizeof line);
+        if (status == PYDEV_LINE_EOF) { fputs("ttt: input ended\n", stderr); return 1; }
+        if (status == PYDEV_LINE_LONG) { puts("Invalid position: input is too long."); continue; }
+        if (status == PYDEV_LINE_NUL) { puts("Invalid position: input contains a NUL byte."); continue; }
         errno = 0;
         position = strtol(line, &end, 10);
         while (*end == ' ' || *end == '\t') end++;
@@ -47,5 +53,5 @@ int main(void) {
     }
     draw(board);
     if (winner(board)) printf("Player %c wins!\n", winner(board)); else puts("It's a draw!");
-    return 0;
+    return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
 }

@@ -1,7 +1,13 @@
-"""Read-only, bounded threat-indicator scanner and signature updater.
+"""Scan files and directories read-only for threat indicators; update the signature database.
 
-This is an independent Python counterpart to the native C tool. Findings are
-evidence for investigation, not a guarantee that malware is or is not present.
+Indicators are the EICAR test file, SHA-256 signatures from an optional database (plain
+'HASH LABEL' lines or ClamAV-style 'HASH:SIZE:LABEL' lines), executables in temporary storage and
+compound miner strings. Symbolic links and special files are skipped, never followed. Limits:
+--max-files entries (default 100000, at most 1000000), --max-bytes MiB per file (default 32, at
+most 64), 1 GiB in total, 64 directory levels and 10000 findings. --system also scans standard
+persistence and temporary locations. Exit status: 0 no findings, 1 findings, 2 usage error,
+failure or incomplete scan. Paths and labels are escaped before they are printed. No findings
+does not prove that a file or host is safe.
 """
 
 from __future__ import annotations
@@ -12,18 +18,20 @@ import os
 import re
 import ssl
 import stat
+import sys
 import tempfile
 import urllib.request
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
-from pycommon import read_bytes
+from pycommon import fail, read_bytes, terminal_text, tool_parser, run_tool
 
 EICAR_SHA256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 MAX_DATABASE = 16 * 1024 * 1024
 MAX_MANIFEST = 64 * 1024
 MAX_SIGNATURES = 4096
+LABEL_SIZE = 96  # labels hold at most LABEL_SIZE - 1 bytes, as in the C edition
 MAX_DEPTH = 64
 MAX_FINDINGS = 10_000
 
@@ -45,19 +53,46 @@ class ScanResult:
 
 
 def parse_database(data: bytes) -> dict[str, list[Signature]]:
-    if len(data) > MAX_DATABASE or b"\0" in data:
-        raise ValueError("signature database is oversized or contains NUL")
+    """Parse a signature database exactly as the C edition does.
+
+    Records are plain 'HASH LABEL' lines or ClamAV-style 'HASH:SIZE:LABEL' lines ('*' for any
+    size); blank lines and '#' comments are skipped. Labels hold 1-95 bytes, at most 4096
+    signatures are accepted, and duplicate hashes, NUL bytes and any other line (including an
+    'ANTIVERMIS-SIGDB 1' header) are rejected.
+    """
+    if len(data) > MAX_DATABASE:
+        raise ValueError("signature database exceeds 16 MiB")
+    if b"\0" in data:
+        raise ValueError("signature database contains binary NUL data")
     signatures: dict[str, list[Signature]] = {}
-    for raw in data.decode("ascii", "strict").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or line == "ANTIVERMIS-SIGDB 1": continue
-        clam = re.fullmatch(r"([0-9A-Fa-f]{64}):(\*|\d+):([^\t\r\n]{1,128})", line)
-        plain = re.fullmatch(r"([0-9A-Fa-f]{64})[ \t]+([^\t\r\n]{1,128})", line)
-        if clam: digest, size, label = clam.group(1).lower(), clam.group(2), clam.group(3); expected = None if size == "*" else int(size)
-        elif plain: digest, label, expected = plain.group(1).lower(), plain.group(2), None
-        else: raise ValueError("malformed signature record")
-        signatures.setdefault(digest, []).append(Signature(digest, expected, label))
-        if sum(map(len, signatures.values())) > MAX_SIGNATURES: raise ValueError("too many signatures")
+    count = 0
+    for raw in data.split(b"\n"):
+        line = raw.split(b"\r", 1)[0].lstrip(b" \t")
+        if not line or line.startswith(b"#"):
+            continue
+        expected: int | None = None
+        if line.find(b":") == 64:
+            size_text, separator, label = line[65:].partition(b":")
+            if not separator:
+                raise ValueError("malformed ClamAV hash signature")
+            if size_text != b"*":
+                if not re.fullmatch(rb"\+?[0-9]{1,20}", size_text) or int(size_text) >= 1 << 64:
+                    raise ValueError("invalid signature file size")
+                expected = int(size_text)
+            digest = line[:64]
+        else:
+            match = re.search(rb"[ \t]", line)
+            if not match:
+                raise ValueError("malformed signature line")
+            digest, label = line[:match.start()], line[match.end():].lstrip(b" \t")
+        if not re.fullmatch(rb"[0-9A-Fa-f]{64}", digest) or not 0 < len(label) < LABEL_SIZE \
+                or count >= MAX_SIGNATURES:
+            raise ValueError("invalid or excessive signature database")
+        key = digest.decode("ascii").lower()
+        if key in signatures:
+            raise ValueError("duplicate signature hash")
+        signatures[key] = [Signature(key, expected, label.decode("utf-8", "surrogateescape"))]
+        count += 1
     return signatures
 
 
@@ -203,17 +238,36 @@ def system_paths() -> list[Path]:
     return [Path("/etc/ld.so.preload"), Path("/etc/systemd/system"), Path("/etc/cron.d"), Path("/tmp"), Path("/dev/shm")]
 
 
+NAME = "antivermis"
+SYNOPSIS = ("[--json] [--db FILE] [--max-files N] [--max-bytes MiB] [--system] PATH...\n"
+            "       antivermis --check-update MANIFEST_URL DATABASE\n"
+            "       antivermis --update-db MANIFEST_URL DATABASE\n"
+            "       antivermis --update-capability")
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(); parser.add_argument("paths", nargs="*"); parser.add_argument("--db", type=Path)
-    parser.add_argument("--system", action="store_true"); parser.add_argument("--max-files", type=int, default=100_000); parser.add_argument("--max-bytes", type=int, default=32)
-    parser.add_argument("--json", action="store_true")
-    parser.add_argument("--check-update", nargs=2, metavar=("MANIFEST_URL", "DATABASE")); parser.add_argument("--update-db", nargs=2, metavar=("MANIFEST_URL", "DATABASE"))
+    parser = tool_parser(NAME, SYNOPSIS, __doc__)
+    parser.add_argument("paths", nargs="*", metavar="PATH", help="file or directory to scan")
+    parser.add_argument("--db", type=Path, metavar="FILE", help="signature database")
+    parser.add_argument("--system", action="store_true", help="also scan standard persistence and temporary locations")
+    parser.add_argument("--max-files", type=int, default=100_000, metavar="N", help="entry limit (1-1000000)")
+    parser.add_argument("--max-bytes", type=int, default=32, metavar="MiB", help="per-file limit in MiB (1-64)")
+    parser.add_argument("--json", action="store_true", help="print the scan_files JSON response")
+    parser.add_argument("--check-update", nargs=2, metavar=("MANIFEST_URL", "DATABASE"), help="report whether an update exists")
+    parser.add_argument("--update-db", nargs=2, metavar=("MANIFEST_URL", "DATABASE"), help="install a verified update")
+    parser.add_argument("--update-capability", action="store_true", help="report the supported update transports")
     args = parser.parse_args(argv)
+    if args.update_capability:
+        print("https+file manifest updater available")
+        return 0
     try:
         action = args.check_update or args.update_db
-        if action: print(update_database(action[0], Path(action[1]), bool(args.check_update))); return 0
+        if action:
+            print(terminal_text(update_database(action[0], Path(action[1]), bool(args.check_update))))
+            return 0
         paths = [Path(value) for value in args.paths] + (system_paths() if args.system else [])
-        if not paths or not 1 <= args.max_files <= 1_000_000 or not 1 <= args.max_bytes <= 64: raise ValueError("invalid or missing scan paths/limits")
+        if not paths or not 1 <= args.max_files <= 1_000_000 or not 1 <= args.max_bytes <= 64:
+            parser.error("invalid or missing scan paths/limits")
         if args.json:
             from pydev_ai.collectors import scan_files
             from pydev_ai.policy import RootPolicy
@@ -227,11 +281,13 @@ def main(argv: list[str] | None = None) -> int:
             if response["status"] != "success": return 2
             return 1 if response["data"].get("finding_count", 0) else 0
         result = scan(paths, load_database(args.db), args.max_files, args.max_bytes * 1024 * 1024)
-        for rule, path, evidence in result.findings: print(f"{rule} {path}: {evidence}")
+        for rule, path, evidence in result.findings:
+            print(f"{rule} {terminal_text(path)}: {terminal_text(evidence)}")
         print(f"files={result.files} bytes={result.bytes} findings={len(result.findings)} errors={result.errors}")
         return 2 if result.limited or result.errors else 1 if result.findings else 0
     except (OSError, UnicodeError, ValueError) as error:
-        print(f"antivermis: {error}", file=__import__("sys").stderr); return 2
+        return fail(NAME, error, 2)
 
 
-if __name__ == "__main__": raise SystemExit(main())
+if __name__ == "__main__":
+    run_tool(main)

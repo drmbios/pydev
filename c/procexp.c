@@ -2,6 +2,14 @@
 
 #include <stdio.h>
 
+#include "cli.h"
+
+static const struct pydev_tool tool = {"procexp", "[PID]",
+    "List processes from Linux /proc (PID, parent, owner, state, resident memory, threads and "
+    "name), or show one PID in detail with its executable and open descriptor count. Names and "
+    "paths are escaped so control characters cannot reach the terminal. Environment values are "
+    "never read or displayed. At most 131072 processes are listed."};
+
 #if defined(__linux__)
 #include <ctype.h>
 #include <dirent.h>
@@ -73,12 +81,22 @@ static int print_process(pid_t pid, int detailed) {
     account = getpwuid(uid);
     if (account) snprintf(user, sizeof user, "%s", account->pw_name);
     else snprintf(user, sizeof user, "%lu", (unsigned long)uid);
-    printf("%-7ld %-7ld %-12s %c %10llu KB %5u %s\n",
-           (long)pid, ppid, user, state, memory, threads, name);
+    /* Process names are chosen by the process itself: escape them. */
+    printf("%-7ld %-7ld ", (long)pid, ppid);
+    pydev_fputs_escaped(stdout, user);
+    printf("%*s %c %10llu KB %5u ", (int)(strlen(user) < 12U ? 12U - strlen(user) : 0U), "",
+           (unsigned char)state >= 0x20U && (unsigned char)state <= 0x7eU ? state : '?',
+           memory, threads);
+    pydev_fputs_escaped(stdout, name);
+    putchar('\n');
     if (!detailed) return 0;
     if (snprintf(path, sizeof path, "/proc/%ld/exe", (long)pid) < (int)sizeof path) {
         length = readlink(path, executable, sizeof executable - 1U);
-        if (length >= 0) { executable[(size_t)length] = '\0'; printf("  executable: %s\n", executable); }
+        if (length >= 0) {
+            fputs("  executable: ", stdout);
+            pydev_fwrite_escaped(stdout, executable, (size_t)length);
+            putchar('\n');
+        }
     }
     printf("  open descriptors: %u\n", count_fds(pid));
     printf("  note: environment values are intentionally hidden\n");
@@ -86,19 +104,22 @@ static int print_process(pid_t pid, int detailed) {
 }
 
 int main(int argc, char **argv) {
+    pydev_cli_begin(&tool, argc, argv);
     if (argc == 2) {
         char *end;
         long value;
         errno = 0; value = strtol(argv[1], &end, 10);
-        if (errno || *end || value < 1L || value > 2147483647L) { fputs("procexp: invalid PID\n", stderr); return 2; }
+        if (errno || end == argv[1] || *end || !isdigit((unsigned char)argv[1][0]) ||
+            value < 1L || value > 2147483647L)
+            pydev_usage_error(&tool, "invalid PID");
         puts("PID     PPID    USER         S     RSS       THR NAME");
         if (print_process((pid_t)value, 1) != 0) {
             fprintf(stderr, "procexp: PID %ld is unavailable\n", value);
             return 1;
         }
-        return 0;
+        return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
     }
-    if (argc != 1) { fprintf(stderr, "usage: %s [PID]\n", argv[0]); return 2; }
+    if (argc != 1) pydev_usage(&tool);
     {
         DIR *directory = opendir("/proc");
         struct dirent *entry;
@@ -110,11 +131,12 @@ int main(int argc, char **argv) {
         }
         (void)closedir(directory);
     }
-    return 0;
+    return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
 }
 
 #else
-int main(void) {
+int main(int argc, char **argv) {
+    pydev_cli_begin(&tool, argc, argv);
     fputs("procexp: supported on Linux only\n", stderr);
     return 1;
 }

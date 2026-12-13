@@ -1,4 +1,5 @@
 #include "common.h"
+#include "cli.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -156,7 +157,12 @@ static int print_lookup(long number, const char *table) {
         generic_description(name, generated);
         description = generated;
     }
-    printf("%ld [%s]\n  name: %s\n  meaning: %s\n", number, architecture_name(), name, description);
+    /* Names may come from an untrusted header: escape them and their derived text. */
+    printf("%ld [%s]\n  name: ", number, architecture_name());
+    pydev_fputs_escaped(stdout, name);
+    fputs("\n  meaning: ", stdout);
+    pydev_fputs_escaped(stdout, description);
+    putchar('\n');
     return 0;
 }
 
@@ -168,28 +174,34 @@ int main(int argc, char **argv) {
     int index;
     int status = 0;
 
+    static const struct pydev_tool tool = {"syscallx", "[--table LINUX_UNISTD_HEADER] NUMBER...",
+        "Show the name and meaning of each Linux x86-64 syscall NUMBER (0-1048575). Names come from "
+        "'#define __NR_name number' lines of a bounded unistd_64.h header (--table, or the system "
+        "header when present) and fall back to a built-in table of the first syscalls."};
+    pydev_cli_begin(&tool, argc, argv);
+    if (argc >= 2 && strcmp(argv[1], "--table") == 0 && argc < 3) pydev_usage(&tool);
     if (argc >= 3 && strcmp(argv[1], "--table") == 0) {
         table_path = argv[2];
         first_number = 3;
     } else {
         table_path = find_default_table();
     }
-    if (first_number >= argc) {
-        fprintf(stderr, "usage: %s [--table LINUX_UNISTD_HEADER] NUMBER...\n", argv[0]);
-        return 2;
-    }
+    if (first_number >= argc) pydev_usage(&tool);
     if (table_path && read_file_bounded(table_path, &table, &table_length) != 0) return 1;
     (void)table_length;
 
     for (index = first_number; index < argc; ++index) {
         long number;
         if (parse_long(argv[index], 0, 1048575, &number) != 0) {
-            fprintf(stderr, "syscallx: invalid syscall number: %s\n", argv[index]);
+            fputs("syscallx: invalid syscall number: ", stderr);
+            pydev_fputs_escaped(stderr, argv[index]);
+            putc('\n', stderr);
             status = 2;
             continue;
         }
         if (print_lookup(number, table) != 0 && status == 0) status = 1;
     }
     free(table);
+    if ((fflush(stdout) != 0 || ferror(stdout)) && status == 0) status = 1;
     return status;
 }

@@ -3,6 +3,7 @@
 #include "av_sha256.h"
 #include "av_update.h"
 #include "common.h"
+#include "cli.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -419,6 +420,26 @@ static int validate_database_path(const char *path) {
     return result;
 }
 
+#if defined(PYDEV_HAVE_CURL) && PYDEV_HAVE_CURL
+#define AV_UPDATE_NOTE "Database updates (--check-update, --update-db) accept HTTPS or file:// manifests."
+#else
+#define AV_UPDATE_NOTE "Database updates are unavailable in this build (no HTTP client)."
+#endif
+
+static const struct pydev_tool tool = {"antivermis",
+    "[--json] [--db FILE] [--max-files N] [--max-bytes MiB] [--system] PATH...\n"
+    "       antivermis --check-update MANIFEST_URL DATABASE\n"
+    "       antivermis --update-db MANIFEST_URL DATABASE",
+    "Scan files and directories read-only for threat indicators: the EICAR test file, SHA-256 "
+    "signatures from an optional database (plain 'HASH LABEL' lines or ClamAV-style "
+    "'HASH:SIZE:LABEL' lines), risky permissions, executables in temporary or persistence "
+    "locations, dynamic-loader preloading, and compound miner/dropper strings. Symbolic links and "
+    "special files are skipped, never followed. Limits: --max-files entries (default 100000, at "
+    "most 1000000), --max-bytes MiB per file (default 32, at most 64), 1 GiB in total, 64 "
+    "directory levels and 10000 findings. --system also scans standard persistence and temporary "
+    "locations. Exit status: 0 no findings, 1 findings, 2 usage error or incomplete scan. "
+    AV_UPDATE_NOTE " No findings does not prove that a file or host is safe."};
+
 int main(int argc, char **argv) {
     struct scanner scanner;
     const char *database = NULL;
@@ -427,6 +448,7 @@ int main(int argc, char **argv) {
     struct timespec started, ended;
     memset(&scanner, 0, sizeof scanner);
     scanner.max_files = AV_DEFAULT_FILES; scanner.max_file_bytes = AV_DEFAULT_FILE_BYTES;
+    pydev_cli_begin(&tool, argc, argv);
     if (argc == 2 && strcmp(argv[1], "--update-capability") == 0) {
         puts(av_update_available() ? "https+file manifest updater available" : "updater unavailable (libcurl not found at build time)");
         return av_update_available() ? 0 : 1;
@@ -439,22 +461,20 @@ int main(int argc, char **argv) {
         if (strcmp(argv[first_path], "--db") == 0 && first_path + 1 < argc) database = argv[++first_path];
         else if (strcmp(argv[first_path], "--json") == 0) scanner.json_output = 1;
         else if (strcmp(argv[first_path], "--max-files") == 0 && first_path + 1 < argc) {
-            long value; if (parse_long(argv[++first_path], 1, (long)AV_HARD_MAX_FILES, &value) != 0) return 2;
+            long value;
+            if (parse_long(argv[++first_path], 1, (long)AV_HARD_MAX_FILES, &value) != 0)
+                pydev_usage_error(&tool, "--max-files must be an integer from 1 to 1000000");
             scanner.max_files = (unsigned long long)value;
         } else if (strcmp(argv[first_path], "--max-bytes") == 0 && first_path + 1 < argc) {
-            long value; if (parse_long(argv[++first_path], 1, 64, &value) != 0) return 2;
+            long value;
+            if (parse_long(argv[++first_path], 1, 64, &value) != 0)
+                pydev_usage_error(&tool, "--max-bytes must be an integer from 1 to 64");
             scanner.max_file_bytes = (unsigned long long)value * 1024ULL * 1024ULL;
         } else if (strcmp(argv[first_path], "--system") == 0) system_mode = 1;
         else break;
         ++first_path;
     }
-    if (!system_mode && first_path >= argc) {
-        fprintf(stderr, "usage: %s [--json] [--db FILE] [--max-files N] [--max-bytes MiB] [--system] PATH...\n"
-                        "       %s --check-update MANIFEST_URL DATABASE\n"
-                        "       %s --update-db MANIFEST_URL DATABASE\n",
-                argv[0], argv[0], argv[0]);
-        return 2;
-    }
+    if (!system_mode && first_path >= argc) pydev_usage(&tool);
     if (database && load_database(&scanner, database) != 0) { free(scanner.signatures); return 2; }
     utc_timestamp(observed); (void)clock_gettime(CLOCK_MONOTONIC, &started);
     if (scanner.json_output) {

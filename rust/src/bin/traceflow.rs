@@ -141,6 +141,8 @@ mod tracer {
         pid: libc::pid_t,
         depth: u32,
         entering: bool,
+        /// Auto-attached child: its first SIGSTOP comes from ptrace itself.
+        initial_stop: bool,
     }
 
     struct Table {
@@ -171,6 +173,7 @@ mod tracer {
                 pid,
                 depth,
                 entering: true,
+                initial_stop: parent != 0,
             });
             Some(self.processes.len() - 1)
         }
@@ -357,8 +360,35 @@ mod tracer {
                     } else if event == libc::PTRACE_EVENT_EXEC {
                         output.line(depth, format_args!("+- pid={pid} exec"));
                     }
-                } else if stop_signal != libc::SIGSTOP && stop_signal != libc::SIGTRAP {
-                    deliver = stop_signal;
+                } else {
+                    // With PTRACE_O_TRACESYSGOOD, syscall stops are SIGTRAP|0x80 and
+                    // events carry a code, so this is a real signal or a group-stop.
+                    // PTRACE_GETSIGINFO fails only for a group-stop, which must not be
+                    // re-sent. The attach SIGSTOP of a new child is the one signal that
+                    // ptrace itself generated, and it is suppressed exactly once.
+                    // SAFETY: siginfo_t is plain old data, so all-zero is a valid value.
+                    let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+                    let data = ptr::addr_of_mut!(info).cast::<libc::c_void>();
+                    // SAFETY: PTRACE_GETSIGINFO writes one siginfo_t to `data`.
+                    let result = unsafe {
+                        libc::ptrace(
+                            libc::PTRACE_GETSIGINFO,
+                            pid,
+                            ptr::null_mut::<libc::c_void>(),
+                            data,
+                        )
+                    };
+                    let initial = table
+                        .processes
+                        .get_mut(index)
+                        .filter(|process| stop_signal == libc::SIGSTOP && process.initial_stop);
+                    if result == -1 {
+                        deliver = 0;
+                    } else if let Some(process) = initial {
+                        process.initial_stop = false;
+                    } else {
+                        deliver = stop_signal;
+                    }
                 }
             }
             if let Err(message) = resume(pid, deliver) {

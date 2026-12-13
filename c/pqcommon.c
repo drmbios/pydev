@@ -20,6 +20,29 @@ int pq_algorithm(const char *s) {
     return !strcmp(s,"ML-KEM-768") || !strcmp(s,"ML-KEM-1024") ||
         !strcmp(s,"ML-DSA-65") || !strcmp(s,"ML-DSA-87");
 }
+extern char **environ;
+
+static int unsafe_openssl_variable(const char *entry) {
+    return !strncmp(entry,"OPENSSL_CONF=",13) || !strncmp(entry,"OPENSSL_MODULES=",16) ||
+        !strncmp(entry,"OPENSSL_ENGINES=",16);
+}
+
+/* Build the child's environment before fork: setenv/unsetenv allocate and are
+   not async-signal-safe, so the child only passes this array to execve. */
+static char **child_environment(void) {
+    static char conf[] = "OPENSSL_CONF=/dev/null";
+    size_t count = 0, used = 0;
+    char **result;
+    while (environ && environ[count]) ++count;
+    result = calloc(count + 2U, sizeof *result);
+    if (!result) return NULL;
+    for (size_t i = 0; i < count; i++)
+        if (!unsafe_openssl_variable(environ[i])) result[used++] = environ[i];
+    result[used++] = conf;
+    result[used] = NULL;
+    return result;
+}
+
 static double now(void) {
     struct timespec t;
     if (clock_gettime(CLOCK_MONOTONIC,&t)) return -1;
@@ -28,6 +51,7 @@ static double now(void) {
 int pq_run(char *const args[], int input, unsigned char *output, size_t *length) {
     int pipes[2], status = 0, eof = 0, done = 0, result = -1;
     pid_t pid;
+    char **envp;
     double start = now();
     const char *requested = getenv("PYDEV_OPENSSL");
     const char *exe = "/usr/bin/openssl";
@@ -39,9 +63,12 @@ int pq_run(char *const args[], int input, unsigned char *output, size_t *length)
         else if (!strcmp(requested,"/usr/local/opt/openssl@3/bin/openssl")) exe = "/usr/local/opt/openssl@3/bin/openssl";
         else { fputs("PYDEV_OPENSSL must select a documented allowlisted OpenSSL installation\n",stderr); return -1; }
     }
-    if (start < 0 || pipe(pipes)) return -1;
+    if (start < 0) return -1;
+    envp = child_environment();
+    if (!envp) return -1;
+    if (pipe(pipes)) { free(envp); return -1; }
     pid = fork();
-    if (pid < 0) { close(pipes[0]); close(pipes[1]); return -1; }
+    if (pid < 0) { close(pipes[0]); close(pipes[1]); free(envp); return -1; }
     if (!pid) {
         int nullfd = open("/dev/null",O_RDWR);
         struct rlimit cpu = {5,5};
@@ -50,10 +77,9 @@ int pq_run(char *const args[], int input, unsigned char *output, size_t *length)
             setrlimit(RLIMIT_CPU,&cpu)) _exit(126);
         close(pipes[0]); close(pipes[1]);
         if (nullfd > 2) close(nullfd);
-        if (setenv("OPENSSL_CONF","/dev/null",1) || unsetenv("OPENSSL_MODULES") ||
-            unsetenv("OPENSSL_ENGINES")) _exit(126);
-        execv(exe,args); _exit(127);
+        execve(exe,args,envp); _exit(127);
     }
+    free(envp);
     close(pipes[1]);
     (void)setpgid(pid,pid);
     while (!eof || !done) {

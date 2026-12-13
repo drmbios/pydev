@@ -1,11 +1,22 @@
-"""Play a Mastermind-style four-digit code-breaking game."""
+"""Guess a secret code of four distinct digits drawn from the operating system's random source.
 
-import argparse
+After each guess you are told how many digits are in the right place and how many are misplaced.
+ATTEMPTS (default 8, 1-100) is the number of guesses allowed; exits 0 when the code is found and
+1 otherwise. Input lines longer than 62 characters are rejected.
+"""
+
+from __future__ import annotations
+
 import random
 import secrets
-from typing import Optional, Tuple
+import sys
+from typing import Optional, TextIO, Tuple
 
+from pycommon import tool_parser, run_tool
+
+NAME = "codebreaker"
 CODE_LENGTH = 4
+MAX_LINE = 62
 
 
 def generate_code(rng: Optional[random.Random] = None) -> str:
@@ -22,32 +33,62 @@ def valid_guess(guess: str) -> bool:
     return len(guess) == CODE_LENGTH and all(digit in "0123456789" for digit in guess)
 
 
-def play(attempts: int = 8, code: Optional[str] = None) -> bool:
+def play(attempts: int = 8, code: Optional[str] = None, stream: Optional[TextIO] = None) -> Optional[bool]:
+    """Run a game; True when solved, False when out of attempts, None when input ended."""
+    source = sys.stdin if stream is None else stream
     secret = code or generate_code()
     used = 0
     while used < attempts:
-        guess = input("Guess the 4-digit code: ").strip()
+        sys.stdout.write("Guess the 4-digit code: ")
+        sys.stdout.flush()
+        line = source.readline(MAX_LINE + 2)
+        if not line:
+            return None
+        if len(line.rstrip("\r\n")) > MAX_LINE:
+            while line and not line.endswith("\n"):
+                line = source.readline(4096)
+            print("Input too long.")
+            continue
+        guess = line.rstrip("\r\n")
         if not valid_guess(guess):
-            print("Enter exactly four digits (leading zeroes are allowed).")
+            print("Enter exactly four digits.")
             continue
         used += 1
         if guess == secret:
             print(f"Unlocked in {used} attempt(s)!")
             return True
         exact, misplaced = score_guess(secret, guess)
-        print(f"{exact} exact, {misplaced} misplaced; {attempts - used} attempt(s) left.")
+        print(f"{exact} exact, {misplaced} misplaced; {attempts - used} left.")
     print(f"Game over. The code was {secret}.")
     return False
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--attempts", type=int, default=8)
-    args = parser.parse_args()
-    if args.attempts < 1:
-        parser.error("--attempts must be positive")
-    play(args.attempts)
+def _attempts(text: str) -> int:
+    if not text.isascii() or not text.isdigit() or not 1 <= int(text) <= 100:
+        raise ValueError
+    return int(text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = tool_parser(NAME, "[ATTEMPTS:1-100]", __doc__)
+    parser.add_argument("attempts", nargs="?", help="number of guesses allowed (default 8)")
+    parser.add_argument("--attempts", dest="attempts_option", metavar="N",
+                        help="same as ATTEMPTS (Python-edition alias)")
+    args = parser.parse_args(argv)
+    if args.attempts is not None and args.attempts_option is not None:
+        parser.error("give ATTEMPTS only once")
+    text = args.attempts if args.attempts is not None else args.attempts_option
+    try:
+        attempts = 8 if text is None else _attempts(text)
+    except ValueError:
+        parser.error("ATTEMPTS must be an integer from 1 to 100")
+    result = play(attempts)
+    if result is None:
+        sys.stdout.flush()
+        print("input ended", file=sys.stderr)
+        return 1
+    return 0 if result else 1
 
 
 if __name__ == "__main__":
-    main()
+    run_tool(main)

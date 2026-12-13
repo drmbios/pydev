@@ -1,10 +1,18 @@
-"""Cryptographically secure password generator."""
+"""Generate a password of LENGTH (default 24) characters from a 67-symbol alphabet.
+
+Characters are drawn uniformly with the operating system's CSPRNG from an alphabet without
+look-alike characters. --quantum instead prints 32 random bytes as 64 lowercase hexadecimal
+characters; it names a high-entropy mode and is not a quantum RNG.
+"""
 
 from __future__ import annotations
 
 import secrets
 import sys
 
+from pycommon import tool_parser, run_tool
+
+NAME = "randpass"
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%_-+=?"
 
 
@@ -15,19 +23,22 @@ def generate(length: int = 24) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    try:
-        if len(args) > 1:
-            raise ValueError
-        if args == ['--quantum']:
-            print(secrets.token_hex(32))
-            return 0
-        print(generate(int(args[0]) if args else 24))
+    parser = tool_parser(NAME, "[LENGTH:8-4096|--quantum]", __doc__)
+    parser.add_argument("--quantum", action="store_true", help="print 64 random hexadecimal characters")
+    parser.add_argument("length", nargs="?", metavar="LENGTH", help="password length (default 24)")
+    args = parser.parse_args(argv)
+    if args.quantum:
+        if args.length is not None:
+            parser.error("--quantum takes no LENGTH")
+        print(secrets.token_hex(32))
         return 0
-    except ValueError:
-        print("usage: randpass.py [LENGTH:8-4096|--quantum]", file=sys.stderr)
-        return 2
+    text = args.length
+    if text is not None and (not text.isascii() or not text.isdigit() or len(text) > 20
+                             or not 8 <= int(text) <= 4096):
+        parser.error("LENGTH must be an integer from 8 to 4096, or --quantum")
+    print(generate(24 if text is None else int(text)))
+    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    run_tool(main)

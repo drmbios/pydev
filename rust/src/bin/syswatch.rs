@@ -92,7 +92,23 @@ fn parse_network(text: &str) -> (u64, u64) {
 }
 
 /// Read and written sectors of every block device except RAM (1) and loop (7) disks.
+/// Whole disks appear in /sys/block; partitions only below their disk, so
+/// counting partitions too would add the same I/O twice. Without /sys every
+/// device but RAM (1) and loop (7) disks is counted, as in the C edition.
+fn whole_disk(name: &str) -> bool {
+    if name.is_empty() || name.len() > 100 || name == "." || name == ".." {
+        return false;
+    }
+    let sysfs = name.replace('/', "!");
+    std::fs::symlink_metadata(format!("/sys/block/{sysfs}")).is_ok()
+        || std::fs::symlink_metadata("/sys/block").is_err()
+}
+
 fn parse_disk(text: &str) -> (u64, u64) {
+    parse_disk_filtered(text, whole_disk)
+}
+
+fn parse_disk_filtered(text: &str, whole_disk: impl Fn(&str) -> bool) -> (u64, u64) {
     let (mut read, mut written) = (0u64, 0u64);
     for line in text.lines() {
         let fields: Vec<&str> = line.split_whitespace().take(10).collect();
@@ -109,7 +125,7 @@ fn parse_disk(text: &str) -> (u64, u64) {
         let (Some(major), true) = (major, numeric) else {
             continue;
         };
-        if major == 1 || major == 7 {
+        if major == 1 || major == 7 || !whole_disk(fields.get(2).copied().unwrap_or("")) {
             continue;
         }
         read = read.saturating_add(fields.get(5).and_then(|v| number(v)).unwrap_or(0));
@@ -503,7 +519,8 @@ mod tests {
     #[test]
     fn parses_diskstats() {
         let text = "   7 0 loop0 1 0 50 0 1 0 50\n   8 0 sda 1 0 10 0 2 0 20 0 0\n 8 1 sdb x 0 1 0 1 0 1\n";
-        assert_eq!(parse_disk(text), (10, 20));
+        assert_eq!(parse_disk_filtered(text, |_| true), (10, 20));
+        assert_eq!(parse_disk_filtered(text, |name| name != "sda"), (0, 0));
     }
 
     #[test]
