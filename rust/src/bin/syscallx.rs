@@ -414,11 +414,11 @@ mod tests {
     #[test]
     fn long_names() {
         let mut long = b"#define __NR_".to_vec();
-        long.extend(std::iter::repeat(b'a').take(128));
+        long.extend(std::iter::repeat_n(b'a', 128));
         long.extend(b" 7\n");
         assert_eq!(header_lookup(&long, 7), Lookup::TooLong);
         let mut wide = b"#define __NR_".to_vec();
-        wide.extend(std::iter::repeat(b'a').take(SCAN_WIDTH));
+        wide.extend(std::iter::repeat_n(b'a', SCAN_WIDTH));
         wide.extend(b"437 1\n");
         assert_eq!(header_lookup(&wide, 437), Lookup::TooLong);
         assert_eq!(header_lookup(&wide, 1), Lookup::NotFound);
