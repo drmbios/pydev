@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import _pathsetup  # noqa: F401  (adds python/ to sys.path)
 import json
 import os
 import subprocess
@@ -113,7 +114,7 @@ class CrossImplementationTests(unittest.TestCase):
 
     def test_c_and_python_system_info_share_contract(self):
         root = Path(__file__).resolve().parents[1]
-        binary = root / "bin/coreinfo"
+        binary = root / "bin/c/coreinfo"
         if not binary.exists(): self.skipTest("C tools are not built")
         c_response = json.loads(subprocess.run(
             [str(binary), "--json"], capture_output=True, text=True,

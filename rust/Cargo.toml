@@ -1,0 +1,27 @@
+[package]
+name = "pydev"
+version = "2.0.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Rust edition of the pydev command-line tools"
+repository = "https://github.com/drmbios/pydev"
+publish = false
+autobins = true
+
+[dependencies]
+# The only third-party crate: raw POSIX bindings maintained by the Rust project.
+libc = "0.2"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+strip = "symbols"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

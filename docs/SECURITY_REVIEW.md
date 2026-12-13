@@ -48,3 +48,19 @@ Dependency updates and dependency review are configured in this branch and
 take effect according to GitHub's default-branch workflow rules after merging.
 See [SECURITY.md](../SECURITY.md) for operating limits, including the remaining
 Python pathname-traversal race boundary and heuristic preview redaction.
+
+## December 2026 three-edition review
+
+The 2.0.0 work added a Rust edition and reviewed the C and Python editions
+tool by tool against it. Every finding listed in `CHANGELOG.md` under
+2.0.0 was fixed and is covered by the shared CLI suite, the CLI contract test,
+Python regression tests (including `tests/test_python_cli.py`, which feeds
+escape sequences through file names and contents) and the C sanitizer build.
+One reported issue (a possible unsigned wrap in the Antivermis byte budget)
+was examined and found unreachable, because every accepted read keeps the
+running total within the budget.
+
+Known limits that remain: the Antivermis update manifest is not signed (TLS
+and the publisher are the trust boundary); the Rust edition has no HTTPS
+updater; the Python edition creates `write2file` outputs with mode `0600`
+while C and Rust use `0666` minus the umask; CI covers Linux only.

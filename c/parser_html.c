@@ -1,4 +1,5 @@
 #include "common.h"
+#include "cli.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -65,7 +66,8 @@ static size_t parse_tag(const char *html, size_t start, size_t end) {
             if (quote && position < end) ++position;
         }
         if (has_value && name_length == 4U && equal_ci(html + name_start, "href", 4U)) {
-            printf("%.*s\n", (int)value_length, html + value_start);
+            pydev_fwrite_escaped(stdout, html + value_start, value_length);
+            putchar('\n');
             ++found;
         }
         if (position == iteration_start) ++position;
@@ -79,10 +81,12 @@ int main(int argc, char **argv) {
     size_t position = 0;
     size_t found = 0;
 
-    if (argc != 2) {
-        fprintf(stderr, "usage: %s FILE\n", argv[0]);
-        return 2;
-    }
+    static const struct pydev_tool tool = {"parser_html", "FILE",
+        "Print the value of every href attribute found inside a tag of a bounded HTML file, one per "
+        "line, skipping <!-- comments -->. Values are escaped so control characters cannot reach the "
+        "terminal; the number of links found is reported on stderr."};
+    pydev_cli_begin(&tool, argc, argv);
+    if (argc != 2) pydev_usage(&tool);
     if (read_file_bounded(argv[1], &html, &length) != 0) return 1;
     while (position < length) {
         size_t end;
@@ -103,5 +107,5 @@ int main(int argc, char **argv) {
     }
     free(html);
     fprintf(stderr, "parser_html: %zu link(s) found\n", found);
-    return 0;
+    return fflush(stdout) == 0 && !ferror(stdout) ? 0 : 1;
 }

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import _pathsetup  # noqa: F401  (adds python/ to sys.path)
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -15,6 +17,7 @@ async def integration() -> None:
         command=sys.executable,
         args=["-m", "pydev_ai.mcp_server", "--root", str(root)],
         cwd=str(root),
+        env={**os.environ, "PYTHONPATH": str(root / "python")},
     )
     async with Client(parameters, read_timeout_seconds=20) as client:
         if not client.protocol_version:

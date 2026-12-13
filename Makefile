@@ -2,7 +2,7 @@ CC ?= cc
 CPPFLAGS ?=
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 LDFLAGS ?=
-BIN_DIR := bin
+BIN_DIR := bin/c
 COMMON := c/common.c
 TOOLS := cntr codebreaker parser_html qpipper rdr2dot0 readjson sql contacts ttt write2file \
 	checksum hexview stringsx randpass syscallx lsx traceflow syswatch sessionx procexp \
@@ -28,8 +28,17 @@ CURL_CPPFLAGS := -DPYDEV_HAVE_CURL=0
 CURL_LIBS :=
 endif
 
-.PHONY: all clean check python-check mcp-check check-no-sqlite check-no-curl sanitize
-all: $(TOOLS:%=$(BIN_DIR)/%)
+PYTHON ?= python3
+CARGO ?= cargo
+RUST_BIN := rust/target/release
+export PYTHONPATH := $(CURDIR)/python
+
+.PHONY: all c rust clean check c-check python-check rust-check rust-lint parity check-all \
+	mcp-check check-no-sqlite check-no-curl sanitize
+
+# `make` builds the C edition (bin/c); `make rust` builds the Rust edition.
+all: c
+c: $(TOOLS:%=$(BIN_DIR)/%)
 
 $(BIN_DIR):
 	mkdir -p $@
@@ -67,17 +76,36 @@ $(BIN_DIR)/qasmcheck $(BIN_DIR)/qsim $(BIN_DIR)/qbudget: $(BIN_DIR)/%: c/%.c c/q
 $(BIN_DIR)/%: c/%.c | $(BIN_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(LDFLAGS) -o $@
 
-check: all
-	sh tests/test_c_tools.sh
-	python3 -m unittest discover -v -s tests -p 'test_quantum.py'
+rust:
+	cd rust && $(CARGO) build --release --locked
+
+check: c-check
+
+c-check: c
+	PYDEV_EDITION=c PYDEV_BIN=$(CURDIR)/$(BIN_DIR) sh tests/test_cli_tools.sh
+	$(PYTHON) -m unittest discover -v -s tests -p 'test_quantum.py'
 
 python-check:
-	python3 -m compileall -q .
-	python3 -m unittest -v test_apps.py
-	python3 -m unittest discover -v -s tests -p 'test_*.py'
+	$(PYTHON) -m compileall -q python tests
+	$(PYTHON) -m unittest discover -v -s tests -p 'test_*.py'
+
+rust-lint:
+	cd rust && $(CARGO) fmt --check
+	cd rust && $(CARGO) clippy --release --locked --all-targets -- -D warnings
+
+rust-check: rust
+	cd rust && $(CARGO) test --release --locked
+	PYDEV_EDITION=rust PYDEV_BIN=$(CURDIR)/$(RUST_BIN) sh tests/test_cli_tools.sh
+	$(PYTHON) -m unittest discover -v -s tests -p 'test_quantum.py'
+
+# Every edition must accept the uniform --help/--version contract.
+parity: c rust
+	sh tests/test_cli_contract.sh
+
+check-all: c-check python-check rust-lint rust-check parity
 
 mcp-check:
-	python3 tests/mcp_integration.py
+	$(PYTHON) tests/mcp_integration.py
 
 check-no-sqlite: clean
 	$(MAKE) SQLITE_AVAILABLE=0 $(BIN_DIR)/sql
@@ -95,3 +123,6 @@ sanitize: clean
 
 clean:
 	rm -rf $(BIN_DIR)
+
+print-tools:
+	@echo $(TOOLS)

@@ -1,52 +1,71 @@
-# pydev C and Python tools
+# pydev: C, Python and Rust tools
 
-Small Linux-style command-line tools implemented in both native C11 and Python.
-The C editions remain the primary compact binaries; every user-facing C command
-also has a readable Python counterpart with the same purpose and safety model.
+32 small Linux-style command-line tools, each written three times: in pure
+C11, in standard-library Python and in Rust. The three editions are
+independent implementations of the same tools with the same arguments,
+output, exit codes and safety limits, and one shared test suite checks all of
+them. None wraps another.
 
-Neither edition wraps or replaces the other. This makes the repository useful
-for everyday terminal work, portability, comparison, and learning.
+The [quantum-host and post-quantum guide](docs/QUANTUM.md) covers the five
+quantum and post-quantum tools, OpenSSL requirements, safe key handling and
+circuit examples.
 
-The [quantum-host and post-quantum guide](docs/QUANTUM.md) covers five new tools,
-the selected Linux host utilities, OpenSSL requirements, safe key handling,
-circuit examples, and the difference between PQ cryptography and a physical QPU.
+## Sections
+
+| Section | Folder | Build output | Run a tool | Dependencies |
+| --- | --- | --- | --- | --- |
+| C | [`c/`](c) | `bin/c/NAME` | `bin/c/lsx -S .` | C11 compiler; optional SQLite, libcurl |
+| Python | [`python/`](python) | none (interpreted) | `python3 python/lsx.py -S .` | Python 3.9+ standard library only |
+| Rust | [`rust/`](rust) | `rust/target/release/NAME` | `rust/target/release/lsx -S .` | Rust stable; the `libc` crate only; optional SQLite |
+
+The AI toolkit (`python/pydev_ai`, JSON collectors and a read-only MCP server)
+lives in the Python section; see [AI toolkit](docs/AI_TOOLKIT.md),
+[MCP setup](docs/MCP.md) and the [response schema](docs/schema/response-1.0.json).
+
+## One command-line contract for every edition
+
+Every tool in every edition behaves the same way ([details](docs/CLI.md)):
+
+- `NAME --help` (`-h`) prints usage and a description to stdout and exits 0.
+- `NAME --version` (`-V`) prints `NAME (pydev c|python|rust) 2.0.0` and exits 0.
+- A usage error prints the usage line to stderr and exits 2.
+- A runtime error prints `NAME: message` to stderr and exits 1, except where a
+  tool documents its own codes (`antivermis`: 1 = findings, 2 = incomplete scan).
+- File names, file contents, `/proc` data, network replies and database values
+  are escaped before they reach the terminal, so they cannot inject escape codes.
+- Input files are opened without following symbolic links, must be regular
+  files no larger than 16 MiB, and are rejected if they change while being read.
 
 ## Requirements
 
-- A C11 compiler (`cc`, GCC, or Clang)
-- POSIX-compatible system (Linux, macOS, or BSD)
-- SQLite 3 development library for full `sql` functionality (optional)
-- Python 3.9+ for Python tools and cross-edition tests; Python 3.10+ for optional MCP support
-- OpenSSL 3.5+ executable for post-quantum key generation (optional; no new C library dependency)
+- A C11 compiler (`cc`, GCC, or Clang) and a POSIX system (Linux, macOS, or BSD)
+- Python 3.9+ for the Python edition; Python 3.10+ for optional MCP support
+- Rust stable (`cargo`) for the Rust edition
+- SQLite 3 development library for full `sql` support in C and Rust (optional)
+- OpenSSL 3.5+ executable for post-quantum key generation (optional)
 
-## Build
-
-Build and test:
+## Build and test
 
 ```sh
-make
-make check
-make sanitize
-make python-check
+make              # C edition -> bin/c/
+make rust         # Rust edition -> rust/target/release/
+make check-all    # every edition: shared CLI suite, unit tests, lint, CLI contract
+make c-check      # C edition only
+make python-check # Python edition only
+make rust-check   # Rust edition only (plus `make rust-lint` for rustfmt and clippy)
+make sanitize     # C edition under AddressSanitizer and UBSan
 ```
 
-Run a C tool from `bin/NAME` and its Python counterpart as `python3 NAME.py`.
-For example:
+For example, the same scan in each edition:
 
 ```sh
-bin/lsx -S .
-python3 lsx.py -S .
-
-bin/antivermis --db signatures.hsb ~/Downloads
-python3 antivermis.py --db signatures.hsb ~/Downloads
+bin/c/antivermis --db signatures.hsb ~/Downloads
+python3 python/antivermis.py --db signatures.hsb ~/Downloads
+rust/target/release/antivermis --db signatures.hsb ~/Downloads
 ```
 
-For the versioned JSON collectors, evidence-linked workflows, and optional
-read-only MCP server, see [AI toolkit](docs/AI_TOOLKIT.md), [MCP setup](docs/MCP.md),
-and the [response schema](docs/schema/response-1.0.json). The machine interface
-is additive: existing C binaries and Python commands remain available.
+## Tools
 
-Executables are written to `bin/`:
 
 - `pqcheck` — inventory local OpenSSL KEM and signature algorithms
 - `pqkey ALGORITHM NEW_DIRECTORY` — generate ML-KEM or ML-DSA keys without overwrite
@@ -106,7 +125,7 @@ detailed PID view while intentionally omitting environment variables, which
 often contain API keys and other secrets.
 
 The Python `traceflow.py` edition uses the host's `strace` command on Linux;
-the C edition uses its native tracing implementation. Linux `/proc` is required
+the C and Rust editions use native `ptrace` tracing. Linux `/proc` is required
 by both editions of `syswatch`, `sessionx`, and `procexp`. Other Python tools use
 only the standard library. Python 3.9 or newer is supported.
 
@@ -134,7 +153,7 @@ operating-system credential stores.
 
 ## Antivermis threat scanner
 
-`antivermis` is a pure-C, read-only threat-hunting scanner for Linux and macOS.
+`antivermis` is a read-only threat-hunting scanner for Linux and macOS.
 It streams regular files through SHA-256, optionally checks a local signature
 database, and reports explainable indicators such as compound Stratum/miner
 strings, download-and-execute scripts, risky executables in temporary storage,
@@ -142,11 +161,11 @@ set-id or world-writable executables, unsafe persistence entries, and non-empty
 Linux loader-preload configuration.
 
 ```sh
-bin/antivermis ~/Downloads /tmp
-bin/antivermis --system
-bin/antivermis --db signatures.txt ~/Downloads
-bin/antivermis --check-update https://trusted.example/antivermis.manifest signatures.txt
-bin/antivermis --update-db https://trusted.example/antivermis.manifest signatures.txt
+bin/c/antivermis ~/Downloads /tmp
+bin/c/antivermis --system
+bin/c/antivermis --db signatures.txt ~/Downloads
+bin/c/antivermis --check-update https://trusted.example/antivermis.manifest signatures.txt
+bin/c/antivermis --update-db https://trusted.example/antivermis.manifest signatures.txt
 ```
 
 Signature database lines contain a 64-character SHA-256 digest, whitespace,
@@ -178,7 +197,8 @@ publisher are part of the trust boundary. A compromised publisher could replace
 both the database and its checksum. Full ClamAV feeds are not accepted directly;
 the downloaded text must fit Antivermis's bounded SHA-256 formats and 4,096-record
 limit. Builds without libcurl retain all scanning features and report the updater
-as unavailable through `--update-capability`.
+as unavailable through `--update-capability`. The Rust edition has no HTTP
+client and always behaves like the C build without libcurl.
 
 Exit status `0` means a complete scan with no findings, `1` means findings were
 reported, and `2` means invalid configuration or incomplete coverage caused by
@@ -249,7 +269,7 @@ Security limits:
 - JSON nesting is capped at 128 levels.
 - JSON is grammar-validated before output and formatted output is capped at 64 MiB.
 - Interactive input and database fields have explicit limits.
-- `qpipper` calls `execvp` directly and never invokes a shell.
+- `qpipper` runs an allowlisted absolute Python interpreter path directly (never `PATH`, never a shell).
 - `write2file` refuses symbolic-link targets and closes descriptors on every path.
 - Runtime process scans and trace tracking have hard entry limits.
 - Monitoring logs refuse symbolic-link files and are created with user-only permissions.
@@ -259,8 +279,8 @@ Security limits:
 - The sanitizer target checks address, leak, and undefined-behavior errors where
   supported by the host compiler.
 
-Run `make check` for end-to-end tests and `make sanitize` for the instrumented
-memory-safety build. Build artifacts are ignored by Git and can be removed with
+Run `make check-all` for every edition's tests and `make sanitize` for the
+instrumented C memory-safety build. Build artifacts are ignored by Git and can be removed with
 `make clean`.
 
 ## License

@@ -11,6 +11,8 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#include "cli.h"
+
 #define MAX_SCAN_DEPTH 64U
 #define MAX_SCAN_ENTRIES 1000000U
 #define MAX_LIST_ENTRIES 100000U
@@ -26,6 +28,14 @@ struct entry {
     uint64_t size;
     int incomplete;
 };
+
+/* "lsx: PATH: strerror(errno)" with the path escaped (perror would print it raw). */
+static void path_error(const char *path) {
+    int error = errno;
+    fputs("lsx: ", stderr);
+    pydev_fputs_escaped(stderr, path);
+    fprintf(stderr, ": %s\n", strerror(error));
+}
 
 static int sort_by_size = 0;
 static int reverse_sort = 0;
@@ -176,7 +186,7 @@ static int list_directory(const char *path, int show_hidden) {
     int status = 0;
 
     if (!directory) {
-        perror(path);
+        path_error(path);
         return 1;
     }
     for (;;) {
@@ -188,7 +198,7 @@ static int list_directory(const char *path, int show_hidden) {
         item = readdir(directory);
         if (!item) {
             if (errno != 0) {
-                perror(path);
+                path_error(path);
                 status = 1;
             }
             break;
@@ -207,7 +217,7 @@ static int list_directory(const char *path, int show_hidden) {
             break;
         }
         if (lstat(full_path, &next.info) != 0) {
-            perror(full_path);
+            path_error(full_path);
             free(full_path);
             status = 1;
             continue;
@@ -238,7 +248,7 @@ static int list_directory(const char *path, int show_hidden) {
         entries[count++] = next;
     }
     if (closedir(directory) != 0) {
-        perror(path);
+        path_error(path);
         status = 1;
     }
     qsort(entries, count, sizeof *entries, compare_entries);
@@ -256,7 +266,7 @@ static int list_path(const char *path) {
     const char *name = strrchr(path, '/');
 
     if (lstat(path, &item.info) != 0) {
-        perror(path);
+        path_error(path);
         return 1;
     }
     item.name = (char *)(name && name[1] ? name + 1 : path);
@@ -268,38 +278,36 @@ static int list_path(const char *path) {
     return state.incomplete ? 1 : 0;
 }
 
-static void usage(const char *program) {
-    fprintf(stderr,
-            "usage: %s [-aSr] [PATH]\n"
-            "  -a  include hidden entries\n"
-            "  -S  sort largest first\n"
-            "  -r  reverse the selected order\n",
-            program);
-}
+static const struct pydev_tool tool = {"lsx", "[-aSr] [PATH]",
+    "List a directory (or one path) with octal permissions, entry type, and the recursive apparent "
+    "size of each entry, without following symbolic links. -a includes hidden entries, -S sorts "
+    "largest first, -r reverses the selected order. Recursion is bounded to 64 levels and "
+    "1,000,000 entries per listed item; a directory listing is bounded to 100,000 entries."};
 
 int main(int argc, char **argv) {
     int option;
     int show_hidden = 0;
+    int status;
     const char *path;
     struct stat info;
 
+    pydev_cli_begin(&tool, argc, argv);
     while ((option = getopt(argc, argv, "aSrh")) != -1) {
         switch (option) {
             case 'a': show_hidden = 1; break;
             case 'S': sort_by_size = 1; break;
             case 'r': reverse_sort = 1; break;
-            case 'h': usage(argv[0]); return 0;
-            default: usage(argv[0]); return 2;
+            case 'h': pydev_print_help(&tool); return 0;
+            default: pydev_usage(&tool);
         }
     }
-    if (optind + 1 < argc) {
-        usage(argv[0]);
-        return 2;
-    }
+    if (optind + 1 < argc) pydev_usage(&tool);
     path = optind < argc ? argv[optind] : ".";
     if (lstat(path, &info) != 0) {
-        perror(path);
+        path_error(path);
         return 1;
     }
-    return S_ISDIR(info.st_mode) ? list_directory(path, show_hidden) : list_path(path);
+    status = S_ISDIR(info.st_mode) ? list_directory(path, show_hidden) : list_path(path);
+    if (fflush(stdout) != 0 || ferror(stdout)) status = 1;
+    return status;
 }

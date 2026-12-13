@@ -1,4 +1,5 @@
 #include "common.h"
+#include "cli.h"
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -24,10 +25,11 @@ int main(int argc, char **argv) {
     int index;
     int status = 0;
 
-    if (argc < 2) {
-        fprintf(stderr, "usage: %s FILE...\n", argv[0]);
-        return 2;
-    }
+    static const struct pydev_tool tool = {"checksum", "FILE...",
+        "Print the CRC-32 (IEEE, reflected polynomial 0xedb88320) of each bounded regular file. "
+        "CRC-32 detects accidental corruption only; it is not a cryptographic digest."};
+    pydev_cli_begin(&tool, argc, argv);
+    if (argc < 2) pydev_usage(&tool);
     for (index = 1; index < argc; ++index) {
         char *data = NULL;
         size_t length = 0;
@@ -35,8 +37,11 @@ int main(int argc, char **argv) {
             status = 1;
             continue;
         }
-        printf("%08" PRIx32 "  %s\n", crc32((const unsigned char *)data, length), argv[index]);
+        printf("%08" PRIx32 "  ", crc32((const unsigned char *)data, length));
+        pydev_fputs_escaped(stdout, argv[index]);
+        putchar('\n');
         free(data);
     }
+    if (fflush(stdout) != 0 || ferror(stdout)) return 1;
     return status;
 }

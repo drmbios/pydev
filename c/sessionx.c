@@ -1,6 +1,17 @@
 #define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE /* syscall() for pidfd_open/pidfd_send_signal */
 
 #include <stdio.h>
+
+#include "cli.h"
+
+static const struct pydev_tool tool = {"sessionx", "[--terminate USER [--confirm]]",
+    "Without arguments, list interactive login sessions (utmpx) and the processes of each "
+    "session's user. With --terminate USER, list that user's processes and show which would "
+    "receive SIGTERM; nothing is signalled unless --confirm is also given. root, PID 1 and "
+    "sessionx itself are always refused, and ownership is checked again just before each signal "
+    "(through a pidfd on Linux, so a reused PID is never signalled). At most 131072 processes are "
+    "scanned."};
 
 #if defined(__linux__)
 #include <ctype.h>
@@ -11,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <utmpx.h>
@@ -30,6 +42,33 @@ static int process_uid(pid_t pid, uid_t *uid) {
     if (stat(path, &info) != 0) return -1;
     *uid = info.st_uid;
     return 0;
+}
+
+/* Send SIGTERM only if pid still belongs to wanted. On Linux a pidfd pins the
+   process: ownership is rechecked after the pidfd is opened and the signal is
+   sent through it, so a PID recycled after the check cannot be signalled.
+   Returns 0 when sent, 1 when ownership changed, -1 on error (errno set). */
+static int terminate_owned(pid_t pid, uid_t wanted) {
+    uid_t actual;
+#if defined(SYS_pidfd_open) && defined(SYS_pidfd_send_signal)
+    long pidfd = syscall(SYS_pidfd_open, (long)pid, 0L);
+    if (pidfd >= 0) {
+        int result = 0;
+        if (process_uid(pid, &actual) != 0 || actual != wanted) result = 1;
+        else if (syscall(SYS_pidfd_send_signal, (int)pidfd, SIGTERM, NULL, 0U) != 0) result = -1;
+        {
+            int saved = errno;
+            (void)close((int)pidfd);
+            errno = saved;
+        }
+        return result;
+    }
+    if (errno == ESRCH) return 1; /* already gone */
+    if (errno != ENOSYS && errno != EPERM) return -1;
+#endif
+    /* Fallback without pidfd support: revalidate immediately before kill. */
+    if (process_uid(pid, &actual) != 0 || actual != wanted) return 1;
+    return kill(pid, SIGTERM) == 0 ? 0 : -1;
 }
 
 static void process_command(pid_t pid, char output[256]) {
@@ -68,7 +107,8 @@ static int walk_processes(uid_t wanted, int terminate, int confirmed) {
         ++seen;
         if (process_uid(pid, &actual) != 0 || actual != wanted) continue;
         process_command(pid, command);
-        printf("  pid=%ld command=%s", (long)pid, command[0] ? command : "?");
+        printf("  pid=%ld command=", (long)pid);
+        if (command[0]) pydev_fputs_escaped(stdout, command); else putchar('?');
         if (terminate) {
             if (pid == 1 || pid == self) {
                 fputs(" protected\n", stdout);
@@ -76,13 +116,11 @@ static int walk_processes(uid_t wanted, int terminate, int confirmed) {
             }
             if (!confirmed) { fputs(" would-send=SIGTERM\n", stdout); continue; }
             /* Revalidate ownership immediately before signaling to resist PID reuse. */
-            if (process_uid(pid, &actual) != 0 || actual != wanted) {
-                fputs(" skipped=ownership-changed\n", stdout);
-                ++failures;
-            } else if (kill(pid, SIGTERM) != 0) {
-                printf(" error=%s\n", strerror(errno));
-                ++failures;
-            } else fputs(" sent=SIGTERM\n", stdout);
+            switch (terminate_owned(pid, wanted)) {
+                case 0: fputs(" sent=SIGTERM\n", stdout); break;
+                case 1: fputs(" skipped=ownership-changed\n", stdout); ++failures; break;
+                default: printf(" error=%s\n", strerror(errno)); ++failures; break;
+            }
         } else putchar('\n');
     }
     (void)closedir(directory);
@@ -102,10 +140,14 @@ static int list_sessions(void) {
         user[sizeof record->ut_user] = '\0';
         user[strnlen(user, sizeof record->ut_user)] = '\0';
         account = getpwnam(user);
-        printf("user=%s tty=%.*s host=%.*s uid=%s\n", user,
-               (int)sizeof record->ut_line, record->ut_line,
-               (int)sizeof record->ut_host, record->ut_host,
-               account ? "known" : "unknown");
+        /* utmpx fields are not trusted: escape them for the terminal. */
+        fputs("user=", stdout);
+        pydev_fputs_escaped(stdout, user);
+        fputs(" tty=", stdout);
+        pydev_fwrite_escaped(stdout, record->ut_line, strnlen(record->ut_line, sizeof record->ut_line));
+        fputs(" host=", stdout);
+        pydev_fwrite_escaped(stdout, record->ut_host, strnlen(record->ut_host, sizeof record->ut_host));
+        printf(" uid=%s\n", account ? "known" : "unknown");
         if (account) (void)walk_processes(account->pw_uid, 0, 0);
         ++count;
     }
@@ -117,23 +159,28 @@ static int list_sessions(void) {
 int main(int argc, char **argv) {
     struct passwd *account;
     int confirmed = 0;
+    pydev_cli_begin(&tool, argc, argv);
     if (argc == 1) return list_sessions();
     if (argc < 3 || argc > 4 || strcmp(argv[1], "--terminate") != 0 ||
-        (argc == 4 && strcmp(argv[3], "--confirm") != 0)) {
-        fprintf(stderr, "usage: %s [--terminate USER [--confirm]]\n", argv[0]);
-        return 2;
-    }
+        (argc == 4 && strcmp(argv[3], "--confirm") != 0)) pydev_usage(&tool);
     confirmed = argc == 4;
     account = getpwnam(argv[2]);
-    if (!account) { fprintf(stderr, "sessionx: unknown user: %s\n", argv[2]); return 1; }
+    if (!account) {
+        fputs("sessionx: unknown user: ", stderr);
+        pydev_fputs_escaped(stderr, argv[2]);
+        putc('\n', stderr);
+        return 1;
+    }
     if (account->pw_uid == 0) { fputs("sessionx: refusing to terminate root processes\n", stderr); return 1; }
-    printf("user=%s uid=%lu mode=%s\n", account->pw_name, (unsigned long)account->pw_uid,
-           confirmed ? "SIGTERM" : "dry-run");
+    fputs("user=", stdout);
+    pydev_fputs_escaped(stdout, account->pw_name);
+    printf(" uid=%lu mode=%s\n", (unsigned long)account->pw_uid, confirmed ? "SIGTERM" : "dry-run");
     return walk_processes(account->pw_uid, 1, confirmed);
 }
 
 #else
-int main(void) {
+int main(int argc, char **argv) {
+    pydev_cli_begin(&tool, argc, argv);
     fputs("sessionx: supported on Linux only\n", stderr);
     return 1;
 }
