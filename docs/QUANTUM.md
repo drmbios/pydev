@@ -16,8 +16,9 @@ additive `--quantum` mode.
 | `qsim FILE` | Ideal computational-basis probabilities | Same input budget; 10 qubits, 1,024 output rows |
 | `qbudget QUBITS` | Estimate complex128 statevector payload memory | 1–50 qubits; no state allocation |
 
-Use `bin/NAME` for C and `python3 NAME.py` for Python. These commands are not
-exposed by the read-only MCP server. Generating secrets is not a read-only collector.
+Run `bin/c/NAME` for C, `python3 python/NAME.py` for Python and
+`rust/target/release/NAME` for Rust. These commands are not exposed by the
+read-only MCP server. Generating secrets is not a read-only collector.
 
 ## Post-quantum cryptography (PQC)
 
@@ -66,8 +67,8 @@ directory; do not run as root or in an attacker-controlled directory. Protect
 storage and backups, never commit keys, and use a reviewed key-management
 system in production. Existing directories/files are never overwritten.
 New partial files/directories remain on failure for inspection; do not use
-incomplete key pairs. C buffers are cleared on cleanup. Python clears mutable
-buffers but cannot guarantee removal of runtime copies. Neither edition
+incomplete key pairs. C and Rust buffers are cleared on cleanup. Python clears
+mutable buffers but cannot guarantee removal of runtime copies. No edition
 protects secrets from a compromised same-user process.
 
 Tests cover key validation, ML-KEM encapsulation/decapsulation, and ML-DSA
@@ -80,6 +81,7 @@ to PQC. Those require a reviewed protocol and key lifecycle.
 ```sh
 bin/c/randpass --quantum
 python3 python/randpass.py --quantum
+rust/target/release/randpass --quantum
 ```
 
 This prints 32 OS-CSPRNG bytes as exactly 64 lowercase hexadecimal characters:
@@ -150,16 +152,17 @@ terminating control processes, so they are not routine live-laboratory tools.
 
 ```sh
 make check-all
-make python-check
 make sanitize
 # Require real PQ interoperability, rather than allowing an unavailable-backend skip:
 PYDEV_REQUIRE_PQ=1 python3 -m unittest discover -v -s tests -p test_quantum.py
 ```
 
-Tests cover C/Python parity, Bell states, phase gates, control/target order,
+Tests cover C, Python and Rust parity, Bell states, phase gates, control/target order,
 normalization, malformed/oversized files, FIFO/symlink rejection, resource limits,
 runner output flooding/timeouts, executable allowlisting, no-overwrite
 behavior, permissions, and OpenSSL
-interoperability. The Debian trixie CI job requires a working PQ backend.
+interoperability. The Debian trixie CI job requires a working PQ backend for
+the C and Python editions; the Rust binaries join the interoperability test
+whenever they are built on a host with OpenSSL 3.5+.
 Sanitizers and tests do not prove absence of leaks, denial-of-service paths,
 cryptographic implementation flaws, or undiscovered bugs.

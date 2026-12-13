@@ -100,7 +100,7 @@ decimal: 255
         <article class="tool-card"><span class="tool-number">02</span><div class="tool-icon">••••</div><h3>codebreaker</h3><p>A Mastermind-style four-digit terminal game with secure randomness and feedback.</p><code>codebreaker [ATTEMPTS]</code></article>
         <article class="tool-card"><span class="tool-number">03</span><div class="tool-icon">&lt;a&gt;</div><h3>parser_html</h3><p>Extract quoted link destinations from bounded HTML input in linear time.</p><code>parser_html FILE</code></article>
         <article class="tool-card"><span class="tool-number">04</span><div class="tool-icon">pip</div><h3>qpipper</h3><p>Search or install packages through a shell-free, injection-resistant launcher.</p><code>qpipper ACTION PACKAGE</code></article>
-        <article class="tool-card"><span class="tool-number">05</span><div class="tool-icon">{ }</div><h3>JSON viewers</h3><p>Inspect compact or formatted JSON with explicit input and nesting limits.</p><code>readjson FILE</code></article>
+        <article class="tool-card"><span class="tool-number">05</span><div class="tool-icon">{ }</div><h3>JSON viewers</h3><p>Inspect compact or formatted JSON with explicit input and nesting limits.</p><code>readjson FILE · rdr2dot0 FILE</code></article>
         <article class="tool-card"><span class="tool-number">06</span><div class="tool-icon">DB</div><h3>sql</h3><p>Store and update question-answer entries using prepared SQLite statements.</p><code>sql DB add NAME ANSWER</code></article>
         <article class="tool-card"><span class="tool-number">07</span><div class="tool-icon">@</div><h3>contacts</h3><p>Pull names and telephone numbers from vCard files into a clean summary.</p><code>contacts FILE.vcf</code></article>
         <article class="tool-card"><span class="tool-number">08</span><div class="tool-icon">X/O</div><h3>ttt</h3><p>A complete local two-player tic-tac-toe game with guarded input.</p><code>ttt</code></article>
@@ -190,7 +190,7 @@ decimal: 255
         <p>The project now maintains matching C11, Python and Rust editions, with security boundaries documented and exercised in all three.</p>
       </div>
       <div class="tool-grid">
-        <article class="tool-card featured"><span class="tool-number">DEC 13</span><div class="tool-icon">RS</div><h3>Rust edition, 2.0.0</h3><p>All 32 tools ported to Rust, the repository split into c/, python/ and rust/ sections, one CLI contract for 96 commands, and about 30 security and robustness fixes across C and Python.</p><code>make check-all</code></article>
+        <article class="tool-card featured"><span class="tool-number">DEC 13</span><div class="tool-icon">RS</div><h3>Rust edition, 2.0.0</h3><p>All 32 tools ported to Rust, the repository split into c/, python/ and rust/ sections, one CLI contract for 96 commands, and about 30 security and robustness fixes across the editions.</p><code>make check-all</code></article>
         <article class="tool-card featured"><span class="tool-number">OCT 05</span><div class="tool-icon">PQ</div><h3>Quantum-host toolkit</h3><p>Five bounded C/Python additions, post-quantum OpenSSL key interoperability, high-entropy secret generation, and a curated host-tool guide.</p><code>pqcheck · pqkey · qasmcheck · qsim · qbudget</code></article>
         <article class="tool-card"><span class="tool-number">OCT 04</span><div class="tool-icon">SAFE</div><h3>Security review</h3><p>Fixed scan budgets, descriptor races, telemetry logic, and redaction gaps. Enabled GitHub security scans and protected-branch checks.</p><code>CodeQL · secret scanning · dependency review</code></article>
         <article class="tool-card featured"><span class="tool-number">SEP 13</span><div class="tool-icon">AI</div><h3>Operations interface</h3><p>Added structured evidence collectors, deterministic workflows, correct sampled metrics, strict filesystem roots, and optional local MCP.</p><code>make python-check · make mcp-check</code></article>
@@ -220,8 +220,8 @@ decimal: 255
 
     <section class="section build-section" id="build">
       <div class="section-heading">
-        <div><p class="eyebrow">06 / GET STARTED</p><h2>Three commands.</h2></div>
-        <p>You need a C11 compiler and Make for C, Python 3.9+ for Python (3.10+ for MCP) and stable Rust for the Rust edition. SQLite is optional.</p>
+        <div><p class="eyebrow">06 / GET STARTED</p><h2>Four commands.</h2></div>
+        <p>You need a C11 compiler and Make for C, Python 3.9+ for Python (3.10+ for MCP) and Rust 1.97 (pinned; rustup installs it) for the Rust edition. SQLite is optional.</p>
       </div>
       <div class="command-box">
         <div class="command-tabs"><span>BUILD</span><button type="button" id="copy-command" aria-label="Copy build commands">COPY</button></div>

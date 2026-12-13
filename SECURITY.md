@@ -29,8 +29,8 @@ use trusted local files. Do not treat a checksum as proof of publisher identity.
 
 ## Repository controls
 
-GitHub CodeQL default setup scans C/C++, Python, and Actions. Dependabot checks
-dependencies and action updates, while dependency review rejects newly introduced
+GitHub CodeQL default setup scans C/C++, Python, Rust, and Actions. Dependabot
+checks Python, Cargo, and GitHub Actions dependencies, while dependency review rejects newly introduced
 high/critical advisories in pull requests. Actions are pinned to verified commit
 IDs and receive only the permissions their job needs. Live settings and scan
 results are visible in the repository Security and Actions pages; a workflow

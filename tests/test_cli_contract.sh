@@ -2,7 +2,8 @@
 # Uniform command-line contract shared by the C, Python and Rust editions:
 #   NAME --help     -> exit 0, "usage: NAME ..." on stdout
 #   NAME --version  -> exit 0, "NAME (pydev EDITION) VERSION" on stdout
-#   NAME --bogus-option-for-contract-test -> non-zero exit, nothing on stdout
+# Selected exit codes for usage and runtime errors are checked by tests/test_cli_tools.sh
+# (C and Rust) and tests/test_python_cli.py (Python).
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

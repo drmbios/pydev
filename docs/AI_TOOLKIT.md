@@ -2,7 +2,7 @@
 
 `pydev_ai` is a read-only adapter over selected pydev collectors. It gives
 operators and local AI clients one stable JSON contract without replacing the
-existing C and Python commands.
+existing C, Python and Rust commands.
 
 ## Install and run
 
