@@ -2,7 +2,6 @@
 name = "pydev"
 version = "2.0.0"
 edition = "2021"
-rust-version = "1.74"
 license = "Apache-2.0"
 description = "Rust edition of the pydev command-line tools"
 repository = "https://github.com/drmbios/pydev"

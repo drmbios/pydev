@@ -1,5 +1,5 @@
 const copyButton = document.querySelector('#copy-command');
-const command = `git clone https://github.com/drmbios/pydev.git\ncd pydev\nmake && make check`;
+const command = `git clone https://github.com/drmbios/pydev.git\ncd pydev\nmake && make rust\nmake check-all`;
 
 copyButton.addEventListener('click', async () => {
   try {

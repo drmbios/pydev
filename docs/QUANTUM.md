@@ -1,6 +1,6 @@
 # Quantum-host and post-quantum toolkit
 
-The five additions have independent C11 and Python 3.9+ editions. They run on
+The five additions have independent C11, Python 3.9+ and Rust editions. They run on
 ordinary Linux and macOS CPUs. They do **not** access a physical quantum processor,
 control laboratory hardware, provide quantum randomness, or make an operating
 system quantum-safe. Existing commands remain available; `randpass` gains an
@@ -28,10 +28,10 @@ This toolkit delegates cryptography to OpenSSL, without implementing primitives.
 
 ```sh
 make
-bin/pqcheck
+bin/c/pqcheck
 # Choose a new directory under a private parent, outside a source checkout:
-bin/pqkey ML-KEM-768 /private/working/directory/pq-keys-kem
-bin/pqkey ML-DSA-65 /private/working/directory/pq-keys-sign
+bin/c/pqkey ML-KEM-768 /private/working/directory/pq-keys-kem
+bin/c/pqkey ML-DSA-65 /private/working/directory/pq-keys-sign
 ```
 
 Replace the example parent path with your own private directory. Supported
@@ -48,7 +48,7 @@ binary explicitly, for example on Apple Silicon with Homebrew:
 
 ```sh
 export PYDEV_OPENSSL=/opt/homebrew/opt/openssl@3/bin/openssl
-bin/pqcheck
+bin/c/pqcheck
 ```
 
 The override selects one of four explicit allowlisted installations:
@@ -78,8 +78,8 @@ to PQC. Those require a reviewed protocol and key lifecycle.
 ### Password / secret mode
 
 ```sh
-bin/randpass --quantum
-python3 randpass.py --quantum
+bin/c/randpass --quantum
+python3 python/randpass.py --quantum
 ```
 
 This prints 32 OS-CSPRNG bytes as exactly 64 lowercase hexadecimal characters:
@@ -92,10 +92,11 @@ hashing, storage and protocol design still matter. Avoid logging the output.
 ## Circuit validation and ideal simulation
 
 ```sh
-bin/qasmcheck examples/bell.qasm
-bin/qsim examples/bell.qasm
-python3 qsim.py examples/bell.qasm
-bin/qbudget 30
+bin/c/qasmcheck examples/bell.qasm
+bin/c/qsim examples/bell.qasm
+python3 python/qsim.py examples/bell.qasm
+bin/c/qbudget 30
+rust/target/release/qsim examples/bell.qasm
 ```
 
 The Bell example yields probabilities 0.5 for `00` and `11`. Qubit 0 is the least
@@ -148,7 +149,7 @@ terminating control processes, so they are not routine live-laboratory tools.
 ## Verification
 
 ```sh
-make check
+make check-all
 make python-check
 make sanitize
 # Require real PQ interoperability, rather than allowing an unavailable-backend skip:

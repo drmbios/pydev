@@ -3,6 +3,51 @@
 All notable project changes are recorded here. Dates use the Asia/Baku project
 timezone.
 
+## 2026-12-13 - 2.0.0
+
+### Added - Rust edition and three language sections
+
+- The repository is now organised into three sections: `c/` (C11), `python/`
+  (Python tools and the `pydev_ai` toolkit) and `rust/` (new).
+- A Rust edition of all 32 tools in one Cargo package whose only third-party
+  crate is `libc`. It passes the same shared CLI suite as the C edition and the
+  cross-edition quantum tests.
+- One command-line contract for all 96 commands: `--help`, `--version`,
+  consistent exit codes and `NAME: message` errors, checked by
+  `tests/test_cli_contract.sh` (`make parity`). See `docs/CLI.md`.
+- `make rust`, `make rust-check`, `make rust-lint`, `make check-all`; a Rust CI
+  job running rustfmt, clippy with warnings as errors, unit tests, the shared
+  suite and the CLI contract; Dependabot for Cargo.
+
+### Security and robustness fixes
+
+- Terminal escape injection: untrusted names, file contents, `/proc` data,
+  header names, utmp fields, database values and network replies are now
+  escaped in every edition.
+- Bounded readers no longer follow symbolic links or read character devices,
+  and detect files that change while being read (C).
+- `numconv` no longer wraps `" -1"` to the largest integer (C).
+- `coreinfo` JSON-escapes uname fields and checks memory-size overflow (C).
+- `codebreaker` and `randpass` use OS randomness only; the silent time/PID
+  fallback is gone (C).
+- `ttt` and `codebreaker` no longer swallow the next line after a NUL byte (C).
+- `write2file` cannot hang on a FIFO target (C).
+- `syswatch` creates logs through a directory descriptor (no check/open race),
+  exits 1 on sampling failure, clamps memory values, parses meminfo line by
+  line and counts whole disks only (C, Rust).
+- `traceflow` delivers genuine SIGSTOP and SIGTRAP signals to traced
+  programs (C, Rust).
+- `sessionx` uses pidfd on Linux so a reused PID cannot receive the signal (C).
+- `pqkey`/`pqcheck` build the child environment before `fork` (C).
+- `whoisx` reads connect errors correctly (C); response limit aligned to 4 MiB
+  (Python).
+- `qpipper` runs an allowlisted absolute interpreter instead of the first
+  `python3` on `PATH` (C, Rust).
+- Python defaults aligned with C for syscallx, coreinfo, clockres, readjson,
+  rdr2dot0, parser_html, codebreaker and others; the Antivermis database
+  parser now rejects the same malformed headers and labels as C.
+- Removed the unbounded legacy `test.py` (superseded by `contacts`).
+
 ## 2026-10-05
 
 ### Added — quantum-host and post-quantum tools

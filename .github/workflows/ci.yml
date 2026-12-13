@@ -1,4 +1,4 @@
-name: C tool quality checks
+name: Tool quality checks (C, Python, Rust)
 
 on:
   push:
@@ -26,9 +26,9 @@ jobs:
           python-version: '3.12'
       - name: Install SQLite development files
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
-      - name: Strict release build and tests
-        run: make clean && make -j2 && make check
-      - name: Python counterparts and tests
+      - name: C edition - strict build and shared CLI test suite
+        run: make clean && make -j2 && make c-check
+      - name: Python edition - unit, regression and CLI tests
         run: make python-check
       - name: MCP stdio integration
         run: python3 -m pip install '.[mcp]' && make mcp-check
@@ -38,6 +38,24 @@ jobs:
         run: make check-no-curl
       - name: Address and undefined-behavior sanitizers
         run: make sanitize
+
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install SQLite development files
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - name: Stable Rust toolchain with rustfmt and clippy
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - name: Format and lint (warnings are errors)
+        run: make rust-lint
+      - name: Rust edition - unit tests and shared CLI test suite
+        run: make c && make rust-check
+      - name: CLI contract across C, Python and Rust
+        run: make parity
 
   post-quantum:
     runs-on: ubuntu-latest
@@ -52,4 +70,4 @@ jobs:
       - name: Build both editions and require real PQ interoperability
         env:
           PYDEV_REQUIRE_PQ: '1'
-        run: make -j2 && python3 -m unittest discover -v -s tests -p test_quantum.py
+        run: make -j2 && PYTHONPATH=python python3 -m unittest discover -v -s tests -p test_quantum.py
