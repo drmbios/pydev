@@ -34,7 +34,7 @@ RUST_BIN := rust/target/release
 export PYTHONPATH := $(CURDIR)/python
 
 .PHONY: all c rust clean check c-check python-check rust-check rust-lint parity check-all \
-	mcp-check check-no-sqlite check-no-curl sanitize
+	mcp-check check-no-sqlite check-no-curl sanitize site-data site-data-check print-tools
 
 # `make` builds the C edition (bin/c); `make rust` builds the Rust edition.
 all: c
@@ -106,6 +106,13 @@ check-all: c-check python-check rust-lint rust-check parity
 
 mcp-check:
 	$(PYTHON) tests/mcp_integration.py
+
+# The site's tool reference (docs/data.js) is generated from the C binaries.
+site-data: c
+	$(PYTHON) scripts/site_data.py
+
+site-data-check: c
+	$(PYTHON) scripts/site_data.py --check
 
 check-no-sqlite: clean
 	$(MAKE) SQLITE_AVAILABLE=0 $(BIN_DIR)/sql
