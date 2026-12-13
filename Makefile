@@ -2,7 +2,7 @@ CC ?= cc
 CPPFLAGS ?=
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wshadow
 LDFLAGS ?=
-BIN_DIR := bin
+BIN_DIR := bin/c
 COMMON := c/common.c
 TOOLS := cntr codebreaker parser_html qpipper rdr2dot0 readjson sql contacts ttt write2file \
 	checksum hexview stringsx randpass syscallx lsx traceflow syswatch sessionx procexp \
