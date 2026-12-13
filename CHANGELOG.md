@@ -7,11 +7,21 @@ timezone.
 
 ### Changed — project site
 
-- The Pages site is redesigned as one terminal-style page with eight keyboard
-  tabs (1–8, arrow keys), a typed demo that switches between the C, Python and
-  Rust editions, a searchable browser for all 32 tools, live `qsim` and
-  `qbudget` examples and a status line. It uses no web fonts or libraries, and
-  every panel still shows, stacked, without JavaScript.
+- The Pages site is redesigned as a 3D level map built with three.js: each of
+  nine keyboard tabs (1–9, arrow keys) is a level for one part of pydev (start,
+  C, Python, Rust, OpenQASM, shell, Make, the tools and the log), and switching
+  tabs flies the camera to that level's object. Five colour skins (amber,
+  synthwave, matrix, arctic, ember) restyle the page and the scene and are
+  remembered between visits. The page keeps the typed demo that switches
+  between the C, Python and Rust editions, a searchable browser for all 32
+  tools, live `qsim` and `qbudget` examples and a status line with level
+  progress.
+- three.js r187 (MIT) and the Press Start 2P font (SIL OFL) are vendored in
+  `docs/vendor` with their licences, so the site loads nothing from other
+  hosts. `scripts/three-entry.js` lists the three.js parts the site uses and
+  how to rebuild the bundle. Without WebGL the page shows a CSS backdrop;
+  with reduced motion the scene stays still and cuts between levels; every
+  panel still shows, stacked, without JavaScript.
 - The tool browser reads `docs/data.js`, which `scripts/site_data.py` generates
   from the C tools' own `--help` output; `make site-data` refreshes it, and CI
   runs `make site-data-check` so the site cannot drift from the code. Demo
