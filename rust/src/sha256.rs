@@ -49,8 +49,9 @@ impl Sha256 {
 
     fn transform(state: &mut [u32; 8], block: &[u8; 64]) {
         let mut words = [0u32; 64];
-        for (word, chunk) in words.iter_mut().zip(block.chunks_exact(4)) {
-            *word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        let (chunks, _) = block.as_chunks::<4>();
+        for (word, chunk) in words.iter_mut().zip(chunks) {
+            *word = u32::from_be_bytes(*chunk);
         }
         for index in 16..64 {
             let x = words[index - 15];
@@ -119,7 +120,8 @@ impl Sha256 {
         self.update(&padding[..padding_length]);
         self.update(&original_bits.to_be_bytes());
         let mut digest = [0u8; DIGEST_LEN];
-        for (chunk, word) in digest.chunks_exact_mut(4).zip(self.state.iter()) {
+        let (chunks, _) = digest.as_chunks_mut::<4>();
+        for (chunk, word) in chunks.iter_mut().zip(self.state.iter()) {
             chunk.copy_from_slice(&word.to_be_bytes());
         }
         digest

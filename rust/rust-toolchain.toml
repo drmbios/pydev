@@ -1,0 +1,6 @@
+# Pin the toolchain so new clippy lints in later Rust releases cannot break CI
+# unannounced. Bump deliberately, then run `make rust-lint rust-check`.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

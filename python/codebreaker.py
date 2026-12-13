@@ -36,7 +36,7 @@ def valid_guess(guess: str) -> bool:
 def play(attempts: int = 8, code: Optional[str] = None, stream: Optional[TextIO] = None) -> Optional[bool]:
     """Run a game; True when solved, False when out of attempts, None when input ended."""
     source = sys.stdin if stream is None else stream
-    secret = code or generate_code()
+    target_code = code or generate_code()
     used = 0
     while used < attempts:
         sys.stdout.write("Guess the 4-digit code: ")
@@ -54,12 +54,12 @@ def play(attempts: int = 8, code: Optional[str] = None, stream: Optional[TextIO]
             print("Enter exactly four digits.")
             continue
         used += 1
-        if guess == secret:
+        if guess == target_code:
             print(f"Unlocked in {used} attempt(s)!")
             return True
-        exact, misplaced = score_guess(secret, guess)
+        exact, misplaced = score_guess(target_code, guess)
         print(f"{exact} exact, {misplaced} misplaced; {attempts - used} left.")
-    print(f"Game over. The code was {secret}.")
+    print(f"Game over. The code was {target_code}.")
     return False
 
 

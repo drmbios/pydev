@@ -48,8 +48,8 @@ jobs:
           persist-credentials: false
       - name: Install SQLite development files
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
-      - name: Stable Rust toolchain with rustfmt and clippy
-        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - name: Rust toolchain pinned in rust/rust-toolchain.toml
+        run: rustup toolchain install 1.97.0 --profile minimal --component rustfmt,clippy
       - name: Format and lint (warnings are errors)
         run: make rust-lint
       - name: Rust edition - unit tests and shared CLI test suite
