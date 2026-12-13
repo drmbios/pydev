@@ -46,11 +46,11 @@
   function parseHash() {
     const raw = decodeURIComponent(window.location.hash.replace(/^#/, ''));
     const [panel, sub] = raw.split('/');
-    return { panel: panelIds.includes(panel) ? panel : 'overview', sub: sub || '' };
+    return { panel: panelIds.includes(panel) ? panel : 'start', sub: sub || '' };
   }
 
   function activate(id, { focus = false, scroll = true } = {}) {
-    if (!panelIds.includes(id)) id = 'overview';
+    if (!panelIds.includes(id)) id = 'start';
     const changed = id !== current;
     tabs.forEach((tab) => {
       const selected = tab.getAttribute('aria-controls') === id;
@@ -71,6 +71,7 @@
       if (modeLabel) modeLabel.textContent = $(`#tab-${id}`) ? $(`#tab-${id}`).textContent.replace(/^\d/, '') : id;
       if (scroll) window.scrollTo(0, 0);
       document.dispatchEvent(new CustomEvent('pydev:tab', { detail: id }));
+      updateProgress();
       updatePosition();
     }
   }
@@ -215,7 +216,7 @@
     }
     let index = 0;
     while (alive()) {
-      if (current !== 'overview' || document.hidden) { await sleep(400); continue; }
+      if (current !== 'start' || document.hidden) { await sleep(400); continue; }
       const entry = DATA.demos[index % DATA.demos.length];
       const command = withEdition(edition, entry.command);
       for (let typed = 0; typed <= command.length && alive(); typed += 1) {
@@ -374,9 +375,9 @@ ${usage}
     const fill = () => $$('.f', bars).forEach((bar) => { bar.style.width = `${Number(bar.dataset.p) * 100}%`; });
     const empty = () => $$('.f', bars).forEach((bar) => { bar.style.width = '0'; });
     document.addEventListener('pydev:tab', (event) => {
-      if (event.detail === 'quantum') { empty(); window.setTimeout(fill, reduceMotion ? 0 : 280); }
+      if (event.detail === 'qasm') { empty(); window.setTimeout(fill, reduceMotion ? 0 : 280); }
     });
-    if (current === 'quantum' || !document.documentElement.classList.contains('js')) fill();
+    if (current === 'qasm' || !document.documentElement.classList.contains('js')) fill();
   }
 
   const slider = $('#qubits');
@@ -403,6 +404,33 @@ ${usage}
     slider.addEventListener('input', update);
     update();
   }
+
+  // ---------- level progress (the XP bar in the status line) ----------
+
+  function updateProgress() {
+    const bar = $('#sl-xp');
+    if (!bar) return;
+    const index = panelIds.indexOf(current);
+    bar.style.width = `${Math.round(((index + 1) / panelIds.length) * 100)}%`;
+  }
+
+  // ---------- colour skins ----------
+
+  const SKINS = ['amber', 'synth', 'matrix', 'arctic', 'ember'];
+  const skinButtons = $$('.skins [data-skin]');
+
+  function setSkin(skin, { save = true } = {}) {
+    if (!SKINS.includes(skin)) skin = 'amber';
+    document.documentElement.dataset.skin = skin;
+    skinButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.skin === skin)));
+    if (save) {
+      try { window.localStorage.setItem('pydev-skin', skin); } catch { /* private mode */ }
+    }
+    document.dispatchEvent(new CustomEvent('pydev:skin', { detail: skin }));
+  }
+
+  skinButtons.forEach((button) => button.addEventListener('click', () => setSkin(button.dataset.skin)));
+  setSkin(document.documentElement.dataset.skin, { save: false });
 
   // ---------- start ----------
 

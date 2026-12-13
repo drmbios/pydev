@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-skin="amber">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,44 +14,62 @@
   <meta name="twitter:card" content="summary_large_image">
   <title>pydev: 32 command-line tools in C, Python and Rust</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="vendor/press-start-2p-latin-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <script>document.documentElement.classList.add('js');</script>
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      var skin = localStorage.getItem('pydev-skin');
+      if (/^(amber|synth|matrix|arctic|ember)$/.test(skin || '')) document.documentElement.dataset.skin = skin;
+    } catch (e) { /* storage may be blocked */ }
+  </script>
   <script src="data.js" defer></script>
   <script src="script.js" defer></script>
+  <script type="module" src="world.js"></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="backdrop" aria-hidden="true"></div>
 
 <header class="topbar">
-  <a class="brand" href="#overview" aria-label="pydev, overview">
+  <a class="brand" href="#start" aria-label="pydev, start">
     <span class="brand-prompt" aria-hidden="true">~/</span>pydev<span class="brand-version">2.0.0</span>
   </a>
-  <nav class="tabs" aria-label="Sections">
+  <nav class="tabs" aria-label="Levels">
     <div class="tablist" role="tablist">
-      <a role="tab" id="tab-overview" href="#overview" aria-controls="overview"><kbd>1</kbd>overview</a>
-      <a role="tab" id="tab-editions" href="#editions" aria-controls="editions"><kbd>2</kbd>editions</a>
-      <a role="tab" id="tab-tools" href="#tools" aria-controls="tools"><kbd>3</kbd>tools</a>
-      <a role="tab" id="tab-quantum" href="#quantum" aria-controls="quantum"><kbd>4</kbd>quantum</a>
-      <a role="tab" id="tab-ai" href="#ai" aria-controls="ai"><kbd>5</kbd>mcp</a>
-      <a role="tab" id="tab-security" href="#security" aria-controls="security"><kbd>6</kbd>limits</a>
-      <a role="tab" id="tab-log" href="#log" aria-controls="log"><kbd>7</kbd>log</a>
-      <a role="tab" id="tab-build" href="#build" aria-controls="build"><kbd>8</kbd>build</a>
+      <a role="tab" id="tab-start" href="#start" aria-controls="start"><kbd>1</kbd>start</a>
+      <a role="tab" id="tab-c" href="#c" aria-controls="c"><kbd>2</kbd>c</a>
+      <a role="tab" id="tab-python" href="#python" aria-controls="python"><kbd>3</kbd>python</a>
+      <a role="tab" id="tab-rust" href="#rust" aria-controls="rust"><kbd>4</kbd>rust</a>
+      <a role="tab" id="tab-qasm" href="#qasm" aria-controls="qasm"><kbd>5</kbd>openqasm</a>
+      <a role="tab" id="tab-shell" href="#shell" aria-controls="shell"><kbd>6</kbd>shell</a>
+      <a role="tab" id="tab-make" href="#make" aria-controls="make"><kbd>7</kbd>make</a>
+      <a role="tab" id="tab-tools" href="#tools" aria-controls="tools"><kbd>8</kbd>tools</a>
+      <a role="tab" id="tab-log" href="#log" aria-controls="log"><kbd>9</kbd>log</a>
     </div>
   </nav>
+  <div class="skins" role="group" aria-label="Colour skin">
+    <button type="button" data-skin="amber" title="Amber skin"><span class="sw" aria-hidden="true"></span><span class="visually-hidden">Amber</span></button>
+    <button type="button" data-skin="synth" title="Synthwave skin"><span class="sw" aria-hidden="true"></span><span class="visually-hidden">Synthwave</span></button>
+    <button type="button" data-skin="matrix" title="Matrix skin"><span class="sw" aria-hidden="true"></span><span class="visually-hidden">Matrix</span></button>
+    <button type="button" data-skin="arctic" title="Arctic skin"><span class="sw" aria-hidden="true"></span><span class="visually-hidden">Arctic</span></button>
+    <button type="button" data-skin="ember" title="Ember skin"><span class="sw" aria-hidden="true"></span><span class="visually-hidden">Ember</span></button>
+  </div>
   <a class="gh" href="https://github.com/drmbios/pydev">github<span aria-hidden="true"> ↗</span></a>
 </header>
 
 <main id="main">
 
-  <!-- 1 / overview -->
-  <section class="panel" id="overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="-1">
+  <!-- LEVEL 1 / start -->
+  <section class="panel" id="start" role="tabpanel" aria-labelledby="tab-start" tabindex="-1">
     <div class="hero">
       <div class="hero-copy">
-        <p class="label" data-reveal>pydev · apache-2.0 · linux &amp; macos</p>
+        <p class="label" data-reveal>level 01 · start</p>
         <h1 data-reveal>32 command-line tools,<br>written <span class="hl">three times</span>.</h1>
         <p class="lede" data-reveal>Each tool exists in C11, in standard-library Python and in Rust. The three editions are independent: none wraps another, and they share the same arguments, exit codes and safety limits.</p>
         <div class="actions" data-reveal>
-          <a class="btn btn-primary" href="#build">build it</a>
+          <a class="btn btn-primary" href="#c">press start</a>
           <a class="btn" href="#tools">browse the 32 tools</a>
         </div>
       </div>
@@ -82,31 +100,28 @@ binary:  11111111</code></pre>
       <div><dt>1</dt><dd>Rust crate (libc)</dd></div>
     </dl>
 
-    <div class="cols3">
-      <article class="note" data-reveal>
-        <h2 class="h3">Hostile input, calm tools</h2>
-        <p>Input files are opened without following symbolic links, must be regular files and are capped in size. File names, file contents, <code>/proc</code> data and network replies are escaped before they reach your terminal.</p>
-      </article>
-      <article class="note" data-reveal>
-        <h2 class="h3">No shell, anywhere</h2>
-        <p>Tools that start another program use a fixed absolute path, an explicit argument list and no shell, so a package or file name never becomes shell syntax.</p>
-      </article>
-      <article class="note" data-reveal>
-        <h2 class="h3">Read-only by default</h2>
-        <p><code>antivermis</code> reports indicators and never deletes. <code>sessionx</code> only dry-runs a termination unless you add <code>--confirm</code>. The MCP server can read, never write.</p>
-      </article>
-    </div>
+    <h2 class="h3 select-title" data-reveal>Select a level</h2>
+    <ol class="levels" data-reveal>
+      <li><a href="#c"><span class="lv">02</span><b>C</b><span>the native edition</span></a></li>
+      <li><a href="#python"><span class="lv">03</span><b>Python</b><span>tools, AI toolkit, MCP</span></a></li>
+      <li><a href="#rust"><span class="lv">04</span><b>Rust</b><span>the memory-safe port</span></a></li>
+      <li><a href="#qasm"><span class="lv">05</span><b>OpenQASM</b><span>quantum &amp; post-quantum</span></a></li>
+      <li><a href="#shell"><span class="lv">06</span><b>Shell</b><span>tests, contract, limits</span></a></li>
+      <li><a href="#make"><span class="lv">07</span><b>Make</b><span>build it</span></a></li>
+      <li><a href="#tools"><span class="lv">08</span><b>Tools</b><span>all 32, searchable</span></a></li>
+      <li><a href="#log"><span class="lv">09</span><b>Log</b><span>how it was built</span></a></li>
+    </ol>
   </section>
 
-  <!-- 2 / editions -->
-  <section class="panel" id="editions" role="tabpanel" aria-labelledby="tab-editions" tabindex="-1">
+  <!-- LEVEL 2 / C -->
+  <section class="panel" id="c" role="tabpanel" aria-labelledby="tab-c" tabindex="-1">
     <header class="panel-head" data-reveal>
-      <p class="label">2 / editions</p>
-      <h2>Same tools. Three languages.</h2>
-      <p>One shared CLI test suite runs against the C and Rust binaries, a Python test suite covers the Python edition, and a contract test checks <code>--help</code> and <code>--version</code> for all 96 commands.</p>
+      <p class="label">level 02 · c11</p>
+      <h2>The native edition.</h2>
+      <p>Compact binaries built with strict warnings, run under AddressSanitizer and UBSan in CI, with descriptor-anchored file access. SQLite and libcurl are optional.</p>
     </header>
 
-    <div class="editions">
+    <div class="split">
       <article class="edition" data-reveal>
         <header><span class="ed-tag">c/</span><h3>C11</h3></header>
         <dl>
@@ -117,6 +132,39 @@ binary:  11111111</code></pre>
         </dl>
         <a href="https://github.com/drmbios/pydev/tree/master/c">browse c/ →</a>
       </article>
+      <div data-reveal>
+        <pre class="block"><code><span class="p">$</span> make &amp;&amp; bin/c/lsx -S .
+<span class="p">$</span> bin/c/lsx --version
+lsx (pydev c) 2.0.0
+<span class="p">$</span> make sanitize   <span class="c"># ASan + UBSan</span></code></pre>
+      </div>
+    </div>
+
+    <div class="cols3">
+      <article class="note" data-reveal>
+        <h3 class="h3">Hostile input, calm tools</h3>
+        <p>Input files are opened without following symbolic links, must be regular files and are capped in size. File names, file contents, <code>/proc</code> data and network replies are escaped before they reach your terminal.</p>
+      </article>
+      <article class="note" data-reveal>
+        <h3 class="h3">No shell, anywhere</h3>
+        <p>Tools that start another program use a fixed absolute path, an explicit argument list and no shell, so a package or file name never becomes shell syntax.</p>
+      </article>
+      <article class="note" data-reveal>
+        <h3 class="h3">Read-only by default</h3>
+        <p><code>antivermis</code> reports indicators and never deletes. <code>sessionx</code> only dry-runs a termination unless you add <code>--confirm</code>.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- LEVEL 3 / Python -->
+  <section class="panel" id="python" role="tabpanel" aria-labelledby="tab-python" tabindex="-1">
+    <header class="panel-head" data-reveal>
+      <p class="label">level 03 · python</p>
+      <h2>Readable tools, structured evidence.</h2>
+      <p>Standard-library Python 3.9+ counterparts of every tool, plus the optional <code>pydev_ai</code> toolkit: versioned JSON with evidence IDs, explicit coverage, units and honest "unsupported" states, and a read-only MCP server.</p>
+    </header>
+
+    <div class="split">
       <article class="edition" data-reveal>
         <header><span class="ed-tag">python/</span><h3>Python</h3></header>
         <dl>
@@ -127,6 +175,35 @@ binary:  11111111</code></pre>
         </dl>
         <a href="https://github.com/drmbios/pydev/tree/master/python">browse python/ →</a>
       </article>
+      <div data-reveal>
+        <pre class="block"><code><span class="p">$</span> python3 -m pip install -e '.[mcp]'
+<span class="p">$</span> python3 -m pydev_ai.mcp_server --root "$PWD"
+
+<span class="c"># or the JSON CLI, no MCP needed</span>
+<span class="p">$</span> python3 -m pydev_ai capabilities</code></pre>
+        <p class="small">Paths stay inside the <code>--root</code> trees you allow. A single response is capped at 4 MiB and at most four collectors run at once.</p>
+      </div>
+    </div>
+
+    <h3 class="h3 sub" data-reveal>The twelve read-only MCP tools</h3>
+    <ul class="mcp" data-reveal>
+      <li>get_capabilities</li><li>get_system_info</li><li>sample_system_metrics</li>
+      <li>list_processes</li><li>inspect_process</li><li>list_startup_entries</li>
+      <li>scan_files</li><li>inspect_file</li><li>get_directory_usage</li>
+      <li>find_hardlinks</li><li>diagnose_system_pressure</li><li>investigate_file_indicators</li>
+    </ul>
+    <p class="small" data-reveal>No shell, writes, package installs, process termination or network access. Linux-only counters report "unsupported" on other systems instead of made-up numbers. <a href="https://github.com/drmbios/pydev/blob/master/docs/AI_TOOLKIT.md">AI toolkit →</a> · <a href="https://github.com/drmbios/pydev/blob/master/docs/MCP.md">MCP setup →</a> · <a href="schema/response-1.0.json">response schema 1.0 →</a></p>
+  </section>
+
+  <!-- LEVEL 4 / Rust -->
+  <section class="panel" id="rust" role="tabpanel" aria-labelledby="tab-rust" tabindex="-1">
+    <header class="panel-head" data-reveal>
+      <p class="label">level 04 · rust</p>
+      <h2>The memory-safe port.</h2>
+      <p>All 32 tools ported to Rust in one Cargo package. It passes the same shared CLI test suite as the C edition.</p>
+    </header>
+
+    <div class="split">
       <article class="edition" data-reveal>
         <header><span class="ed-tag">rust/</span><h3>Rust</h3></header>
         <dl>
@@ -137,11 +214,8 @@ binary:  11111111</code></pre>
         </dl>
         <a href="https://github.com/drmbios/pydev/tree/master/rust">browse rust/ →</a>
       </article>
-    </div>
-
-    <div class="split">
       <div data-reveal>
-        <h3 class="h3">The contract every command keeps</h3>
+        <h3 class="h3 sub">One contract, three editions</h3>
         <pre class="block"><code><span class="p">$</span> bin/c/lsx --version
 lsx (pydev c) 2.0.0
 <span class="p">$</span> python3 python/lsx.py --version
@@ -149,56 +223,21 @@ lsx (pydev python) 2.0.0
 <span class="p">$</span> rust/target/release/lsx --version
 lsx (pydev rust) 2.0.0</code></pre>
       </div>
-      <div data-reveal>
-        <h3 class="h3">Exit status</h3>
-        <table class="kv">
-          <tbody>
-            <tr><th>0</th><td>success; <code>--help</code> and <code>--version</code> print to stdout</td></tr>
-            <tr><th>1</th><td>runtime failure, reported as <code>NAME: message</code> on stderr</td></tr>
-            <tr><th>2</th><td>usage error, with the usage line on stderr</td></tr>
-          </tbody>
-        </table>
-        <p class="small">Documented exceptions: <code>antivermis</code> (1 findings, 2 incomplete scan), <code>sql</code> (3 without SQLite), <code>pqcheck</code> and <code>pqkey</code> (2 without a PQ backend) and <code>traceflow</code> (the traced command's status). <a href="https://github.com/drmbios/pydev/blob/master/docs/CLI.md">Full contract →</a></p>
-      </div>
     </div>
-
     <p class="small diff" data-reveal>Where the editions differ: some Python tools add <code>--json</code> or <code>--lines</code>, the Python <code>antivermis</code> checks a smaller <a href="https://github.com/drmbios/pydev/blob/master/docs/ANTIVERMIS_RULES.md">rule set</a>, and only the C edition (built with libcurl) and the Python edition can download signature updates.</p>
   </section>
 
-  <!-- 3 / tools -->
-  <section class="panel" id="tools" role="tabpanel" aria-labelledby="tab-tools" tabindex="-1">
+  <!-- LEVEL 5 / OpenQASM -->
+  <section class="panel" id="qasm" role="tabpanel" aria-labelledby="tab-qasm" tabindex="-1">
     <header class="panel-head" data-reveal>
-      <p class="label">3 / tools</p>
-      <h2>One job per tool.</h2>
-      <p>The help text here is generated from the tools' own <code>--help</code> output, so it matches the code.</p>
-    </header>
-
-    <div class="explorer" data-reveal>
-      <div class="explorer-side">
-        <label class="search">
-          <span aria-hidden="true">/</span>
-          <input id="tool-search" type="search" placeholder="filter tools" autocomplete="off" spellcheck="false" aria-label="Filter tools">
-        </label>
-        <div class="chips" id="tool-cats" role="group" aria-label="Category"></div>
-        <ul class="tool-list" id="tool-list" aria-label="Tools"></ul>
-      </div>
-      <article class="explorer-main" id="tool-detail" aria-live="polite">
-        <noscript><p>The tool browser needs JavaScript. The <a href="https://github.com/drmbios/pydev#tools">README lists every tool</a>.</p></noscript>
-      </article>
-    </div>
-  </section>
-
-  <!-- 4 / quantum -->
-  <section class="panel" id="quantum" role="tabpanel" aria-labelledby="tab-quantum" tabindex="-1">
-    <header class="panel-head" data-reveal>
-      <p class="label">4 / quantum &amp; post-quantum</p>
+      <p class="label">level 05 · openqasm</p>
       <h2>Real capabilities. Clear limits.</h2>
       <p>Five tools for classical Linux and macOS hosts: OpenSSL-backed post-quantum keys, a bounded OpenQASM 2 checker, an ideal simulator and a memory estimator. No quantum hardware or quantum randomness is involved.</p>
     </header>
 
     <div class="split">
       <div data-reveal>
-        <h3 class="h3"><code>qsim examples/bell.qasm</code></h3>
+        <h3 class="h3 sub"><code>qsim examples/bell.qasm</code></h3>
         <div class="bars" id="qsim-bars" role="img" aria-label="Ideal probabilities of the Bell circuit: 00 and 11 at 0.5 each"></div>
         <pre class="block" id="qsim-raw"><code># ideal probabilities; bit order q[n-1]..q[0]; no hardware/noise/shots
 00 0.500000000000
@@ -207,7 +246,7 @@ lsx (pydev rust) 2.0.0</code></pre>
 11 0.500000000000</code></pre>
       </div>
       <div data-reveal>
-        <h3 class="h3"><code>qbudget QUBITS</code></h3>
+        <h3 class="h3 sub"><code>qbudget QUBITS</code></h3>
         <div class="budget">
           <label for="qubits">qubits <output id="qubits-out" for="qubits">30</output></label>
           <input id="qubits" type="range" min="1" max="50" value="30">
@@ -231,48 +270,29 @@ qubits=30 amplitudes=1073741824 statevector_bytes=17179869184 GiB=16.000000000</
     <p class="small" data-reveal><a href="https://github.com/drmbios/pydev/blob/master/docs/QUANTUM.md">Quantum and post-quantum guide →</a> · <a href="https://github.com/drmbios/pydev/blob/master/examples/bell.qasm">Bell-state example →</a></p>
   </section>
 
-  <!-- 5 / ai -->
-  <section class="panel" id="ai" role="tabpanel" aria-labelledby="tab-ai" tabindex="-1">
+  <!-- LEVEL 6 / Shell -->
+  <section class="panel" id="shell" role="tabpanel" aria-labelledby="tab-shell" tabindex="-1">
     <header class="panel-head" data-reveal>
-      <p class="label">5 / structured evidence &amp; mcp</p>
-      <h2>Useful to people. Safe for local agents.</h2>
-      <p>The optional <code>pydev_ai</code> toolkit returns versioned JSON with evidence IDs, explicit coverage, units and honest "unsupported" states. Its MCP server exposes twelve read-only tools over stdio.</p>
+      <p class="label">level 06 · shell</p>
+      <h2>The tests that hold the line.</h2>
+      <p>One shared shell test suite runs the same functional, oversized-input, symlink, FIFO and injection tests against the C and Rust binaries; the Python edition has its own suite. A contract test checks <code>--help</code> and <code>--version</code> for all 96 commands.</p>
     </header>
 
     <div class="split">
       <div data-reveal>
-        <h3 class="h3">The twelve MCP tools</h3>
-        <ul class="mcp">
-          <li>get_capabilities</li><li>get_system_info</li><li>sample_system_metrics</li>
-          <li>list_processes</li><li>inspect_process</li><li>list_startup_entries</li>
-          <li>scan_files</li><li>inspect_file</li><li>get_directory_usage</li>
-          <li>find_hardlinks</li><li>diagnose_system_pressure</li><li>investigate_file_indicators</li>
-        </ul>
-        <p class="small">No shell, writes, package installs, process termination or network access. Linux-only counters report "unsupported" on other systems instead of made-up numbers.</p>
+        <h3 class="h3 sub">Exit status</h3>
+        <table class="kv">
+          <tbody>
+            <tr><th>0</th><td>success; <code>--help</code> and <code>--version</code> print to stdout</td></tr>
+            <tr><th>1</th><td>runtime failure, reported as <code>NAME: message</code> on stderr</td></tr>
+            <tr><th>2</th><td>usage error, with the usage line on stderr</td></tr>
+          </tbody>
+        </table>
+        <p class="small">Documented exceptions: <code>antivermis</code> (1 findings, 2 incomplete scan), <code>sql</code> (3 without SQLite), <code>pqcheck</code> and <code>pqkey</code> (2 without a PQ backend) and <code>traceflow</code> (the traced command's status). <a href="https://github.com/drmbios/pydev/blob/master/docs/CLI.md">Full contract →</a></p>
       </div>
       <div data-reveal>
-        <h3 class="h3">Run it</h3>
-        <pre class="block"><code><span class="p">$</span> python3 -m pip install -e '.[mcp]'
-<span class="p">$</span> python3 -m pydev_ai.mcp_server --root "$PWD"
-
-<span class="c"># or the JSON CLI, no MCP needed</span>
-<span class="p">$</span> python3 -m pydev_ai capabilities</code></pre>
-        <p class="small">Paths stay inside the <code>--root</code> trees you allow. A single response is capped at 4 MiB and at most four collectors run at once.</p>
-      </div>
-    </div>
-    <p class="small" data-reveal><a href="https://github.com/drmbios/pydev/blob/master/docs/AI_TOOLKIT.md">AI toolkit →</a> · <a href="https://github.com/drmbios/pydev/blob/master/docs/MCP.md">MCP setup →</a> · <a href="schema/response-1.0.json">response schema 1.0 →</a></p>
-  </section>
-
-  <!-- 6 / limits -->
-  <section class="panel" id="security" role="tabpanel" aria-labelledby="tab-security" tabindex="-1">
-    <header class="panel-head" data-reveal>
-      <p class="label">6 / limits</p>
-      <h2>Limits are part of the product.</h2>
-      <p>These utilities assume files can be oversized, strings malformed and arguments malicious. Every reader and scanner has a hard ceiling.</p>
-    </header>
-
-    <pre class="block ulimit" data-reveal><code><span class="c"># the ceilings, collected from the docs</span>
-input file, general readers          16 MiB
+        <h3 class="h3 sub">The ceilings</h3>
+        <pre class="block ulimit"><code>input file, general readers          16 MiB
 openqasm file                       256 KiB
 json nesting depth                      128
 json formatted output                64 MiB
@@ -284,6 +304,8 @@ antivermis findings                  10,000
 antivermis signature database        16 MiB
 mcp response                          4 MiB
 mcp concurrent collectors                 4</code></pre>
+      </div>
+    </div>
 
     <div class="cols3">
       <article class="note" data-reveal>
@@ -294,7 +316,7 @@ mcp concurrent collectors                 4</code></pre>
       <article class="note" data-reveal>
         <h3 class="h3">What CI checks</h3>
         <p>Strict C builds under sanitizers, the shared CLI suite on C and Rust, Python regressions, clippy and a post-quantum interoperability job. CodeQL scans C, Python, Rust and Actions.</p>
-        <a href="https://github.com/drmbios/pydev/tree/master/tests">the abuse tests →</a>
+        <a href="https://github.com/drmbios/pydev/tree/master/tests">the tests →</a>
       </article>
       <article class="note" data-reveal>
         <h3 class="h3">What it is not</h3>
@@ -304,31 +326,10 @@ mcp concurrent collectors                 4</code></pre>
     </div>
   </section>
 
-  <!-- 7 / log -->
-  <section class="panel" id="log" role="tabpanel" aria-labelledby="tab-log" tabindex="-1">
+  <!-- LEVEL 7 / Make -->
+  <section class="panel" id="make" role="tabpanel" aria-labelledby="tab-make" tabindex="-1">
     <header class="panel-head" data-reveal>
-      <p class="label">7 / log</p>
-      <h2>Built in layers.</h2>
-      <p>The short history. The <a href="https://github.com/drmbios/pydev/blob/master/CHANGELOG.md">changelog</a> has every change.</p>
-    </header>
-
-    <ol class="gitlog">
-      <li data-reveal><time datetime="2026-12-13">Dec 13</time><span class="ref">2.0.0</span><h3>Rust edition</h3><p>All 32 tools ported to Rust, the repository split into c/, python/ and rust/ sections, one CLI contract for 96 commands, and about 30 security and robustness fixes across the editions.</p></li>
-      <li data-reveal><time datetime="2026-10-05">Oct 05</time><h3>Quantum-host toolkit</h3><p>Five bounded C and Python additions, post-quantum OpenSSL key interoperability, high-entropy secret generation and a curated host-tool guide.</p></li>
-      <li data-reveal><time datetime="2026-10-04">Oct 04</time><h3>Security review</h3><p>Fixed scan budgets, descriptor races, telemetry logic and redaction gaps. Enabled GitHub security scans and protected-branch checks.</p></li>
-      <li data-reveal><time datetime="2026-09-13">Sep 13</time><h3>Operations interface</h3><p>Structured evidence collectors, deterministic workflows, correctly sampled metrics, strict filesystem roots and an optional local MCP server.</p></li>
-      <li data-reveal><time datetime="2026-08-23">Aug 23</time><h3>Python parity</h3><p>Independent Python 3.9+ counterparts for every user-facing native tool, including Antivermis and the Linux administration suite.</p></li>
-      <li data-reveal><time datetime="2026-08-19">Aug 19</time><h3>Threat hunting</h3><p>Antivermis signature updates with HTTPS-only remote feeds, SHA-256 verification, parser validation and atomic installation.</p></li>
-      <li data-reveal><time datetime="2026-08-15">Aug 15</time><h3>Unix utility suite</h3><p>Linux administration tools plus six cross-platform terminal tools inspired by Sysinternals and NirSoft.</p></li>
-      <li data-reveal><time datetime="2026-08-11">Aug 11</time><h3>Hardening pass</h3><p>Binary tools, optional SQLite builds, parser limits, abuse tests and sanitizer CI.</p></li>
-      <li data-reveal><time datetime="2026-08-09">Aug 09</time><h3>Native foundation</h3><p>The repaired Python sketches converted into strict C11 tools, and this site launched.</p></li>
-    </ol>
-  </section>
-
-  <!-- 8 / build -->
-  <section class="panel" id="build" role="tabpanel" aria-labelledby="tab-build" tabindex="-1">
-    <header class="panel-head" data-reveal>
-      <p class="label">8 / build</p>
+      <p class="label">level 07 · make</p>
       <h2>Four commands.</h2>
       <p>You need a C11 compiler and Make for C, Python 3.9+ for Python (3.10+ for MCP) and Rust 1.97 (pinned; rustup installs it) for the Rust edition. SQLite and libcurl are optional.</p>
     </header>
@@ -358,11 +359,57 @@ mcp concurrent collectors                 4</code></pre>
       <a href="https://github.com/drmbios/pydev/pulls"><span>contribute</span>open a pull request</a>
     </nav>
   </section>
+
+  <!-- LEVEL 8 / tools -->
+  <section class="panel" id="tools" role="tabpanel" aria-labelledby="tab-tools" tabindex="-1">
+    <header class="panel-head" data-reveal>
+      <p class="label">level 08 · inventory</p>
+      <h2>One job per tool.</h2>
+      <p>The help text here is generated from the tools' own <code>--help</code> output, so it matches the code.</p>
+    </header>
+
+    <div class="explorer" data-reveal>
+      <div class="explorer-side">
+        <label class="search">
+          <span aria-hidden="true">/</span>
+          <input id="tool-search" type="search" placeholder="filter tools" autocomplete="off" spellcheck="false" aria-label="Filter tools">
+        </label>
+        <div class="chips" id="tool-cats" role="group" aria-label="Category"></div>
+        <ul class="tool-list" id="tool-list" aria-label="Tools"></ul>
+      </div>
+      <article class="explorer-main" id="tool-detail" aria-live="polite">
+        <noscript><p>The tool browser needs JavaScript. The <a href="https://github.com/drmbios/pydev#tools">README lists every tool</a>.</p></noscript>
+      </article>
+    </div>
+  </section>
+
+  <!-- LEVEL 9 / log -->
+  <section class="panel" id="log" role="tabpanel" aria-labelledby="tab-log" tabindex="-1">
+    <header class="panel-head" data-reveal>
+      <p class="label">level 09 · log</p>
+      <h2>Built in layers.</h2>
+      <p>The short history. The <a href="https://github.com/drmbios/pydev/blob/master/CHANGELOG.md">changelog</a> has every change.</p>
+    </header>
+
+    <ol class="gitlog">
+      <li data-reveal><time datetime="2026-12-13">Dec 13</time><span class="ref">2.0.0</span><h3>Rust edition</h3><p>All 32 tools ported to Rust, the repository split into c/, python/ and rust/ sections, one CLI contract for 96 commands, and about 30 security and robustness fixes across the editions.</p></li>
+      <li data-reveal><time datetime="2026-10-05">Oct 05</time><h3>Quantum-host toolkit</h3><p>Five bounded C and Python additions, post-quantum OpenSSL key interoperability, high-entropy secret generation and a curated host-tool guide.</p></li>
+      <li data-reveal><time datetime="2026-10-04">Oct 04</time><h3>Security review</h3><p>Fixed scan budgets, descriptor races, telemetry logic and redaction gaps. Enabled GitHub security scans and protected-branch checks.</p></li>
+      <li data-reveal><time datetime="2026-09-13">Sep 13</time><h3>Operations interface</h3><p>Structured evidence collectors, deterministic workflows, correctly sampled metrics, strict filesystem roots and an optional local MCP server.</p></li>
+      <li data-reveal><time datetime="2026-08-23">Aug 23</time><h3>Python parity</h3><p>Independent Python 3.9+ counterparts for every user-facing native tool, including Antivermis and the Linux administration suite.</p></li>
+      <li data-reveal><time datetime="2026-08-19">Aug 19</time><h3>Threat hunting</h3><p>Antivermis signature updates with HTTPS-only remote feeds, SHA-256 verification, parser validation and atomic installation.</p></li>
+      <li data-reveal><time datetime="2026-08-15">Aug 15</time><h3>Unix utility suite</h3><p>Linux administration tools plus six cross-platform terminal tools inspired by Sysinternals and NirSoft.</p></li>
+      <li data-reveal><time datetime="2026-08-11">Aug 11</time><h3>Hardening pass</h3><p>Binary tools, optional SQLite builds, parser limits, abuse tests and sanitizer CI.</p></li>
+      <li data-reveal><time datetime="2026-08-09">Aug 09</time><h3>Native foundation</h3><p>The repaired Python sketches converted into strict C11 tools, and this site launched.</p></li>
+    </ol>
+    <p class="small credits" data-reveal>3D world built with <a href="https://threejs.org/">three.js</a> (MIT). Pixel type: Press Start 2P (SIL Open Font License). <a href="https://github.com/drmbios/pydev/tree/master/docs/vendor">Licences →</a></p>
+  </section>
 </main>
 
 <footer class="statusline">
-  <span class="sl-mode" id="sl-mode">overview</span>
-  <span class="sl-keys">←/→ or 1–8 switch tabs · / filter tools</span>
+  <span class="sl-mode" id="sl-mode">start</span>
+  <span class="sl-xp" aria-hidden="true"><span class="sl-xp-fill" id="sl-xp"></span></span>
+  <span class="sl-keys">←/→ or 1–9 switch levels · / filter tools</span>
   <span class="sl-right"><span class="sl-pos" id="sl-pos" aria-hidden="true">top</span><span class="sl-sep" aria-hidden="true">│</span>Apache-2.0 · <a href="https://github.com/drmbios">@drmbios</a></span>
 </footer>
 </body>
