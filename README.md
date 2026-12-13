@@ -2,9 +2,17 @@
 
 32 small Linux-style command-line tools, each written three times: in pure
 C11, in standard-library Python and in Rust. The three editions are
-independent implementations of the same tools with the same arguments,
-output, exit codes and safety limits, and one shared test suite checks all of
-them. None wraps another.
+independent implementations of the same tools with the same core arguments,
+output, exit codes and safety limits. None wraps another. One shared CLI test
+suite checks the C and Rust binaries, a Python test suite checks the Python
+edition, and a contract test checks `--help` and `--version` for all 96
+commands.
+
+The editions differ in a few documented places: some Python tools add options
+such as `--json` (`autostartx`, `syswatch`) or `--lines` (`rdr2dot0`), the
+Python `antivermis` checks a smaller rule set (see the
+[rule inventory](docs/ANTIVERMIS_RULES.md)), and only the C edition (when built
+with libcurl) and the Python edition can download signature updates.
 
 The [quantum-host and post-quantum guide](docs/QUANTUM.md) covers the five
 quantum and post-quantum tools, OpenSSL requirements, safe key handling and
@@ -16,7 +24,7 @@ circuit examples.
 | --- | --- | --- | --- | --- |
 | C | [`c/`](c) | `bin/c/NAME` | `bin/c/lsx -S .` | C11 compiler; optional SQLite, libcurl |
 | Python | [`python/`](python) | none (interpreted) | `python3 python/lsx.py -S .` | Python 3.9+ standard library only |
-| Rust | [`rust/`](rust) | `rust/target/release/NAME` | `rust/target/release/lsx -S .` | Rust stable; the `libc` crate only; optional SQLite |
+| Rust | [`rust/`](rust) | `rust/target/release/NAME` | `rust/target/release/lsx -S .` | Rust 1.97 (pinned); the `libc` crate only; optional SQLite |
 
 The AI toolkit (`python/pydev_ai`, JSON collectors and a read-only MCP server)
 lives in the Python section; see [AI toolkit](docs/AI_TOOLKIT.md),
@@ -38,9 +46,11 @@ Every tool in every edition behaves the same way ([details](docs/CLI.md)):
 
 ## Requirements
 
-- A C11 compiler (`cc`, GCC, or Clang) and a POSIX system (Linux, macOS, or BSD)
+- A C11 compiler (`cc`, GCC, or Clang) and a POSIX system (Linux, macOS, or BSD;
+  CI tests Linux only)
 - Python 3.9+ for the Python edition; Python 3.10+ for optional MCP support
-- Rust stable (`cargo`) for the Rust edition
+- Rust 1.97 with `cargo` for the Rust edition; `rust/rust-toolchain.toml` pins
+  this version, and `rustup` installs it automatically
 - SQLite 3 development library for full `sql` support in C and Rust (optional)
 - OpenSSL 3.5+ executable for post-quantum key generation (optional)
 
@@ -66,7 +76,6 @@ rust/target/release/antivermis --db signatures.hsb ~/Downloads
 
 ## Tools
 
-
 - `pqcheck` — inventory local OpenSSL KEM and signature algorithms
 - `pqkey ALGORITHM NEW_DIRECTORY` — generate ML-KEM or ML-DSA keys without overwrite
 - `qasmcheck FILE` — validate/count a bounded, documented OpenQASM 2 subset
@@ -76,7 +85,7 @@ rust/target/release/antivermis --db signatures.hsb ~/Downloads
 - `codebreaker [ATTEMPTS]` — four-digit code game
 - `parser_html FILE` — extract quoted `href` values
 - `qpipper {search|install} PACKAGE` — shell-free pip launcher
-- `readjson FILE` / `rdr2dot0 FILE` — bounded JSON viewers
+- `readjson FILE` / `rdr2dot0 FILE` — bounded JSON viewers (formatted / as written)
 - `sql DATABASE {list|add NAME ANSWER}` — SQLite-backed answer store
 - `contacts FILE.vcf` — vCard contact summary (replaces the vague `test.py` name)
 - `ttt` — two-player tic-tac-toe
@@ -88,7 +97,7 @@ rust/target/release/antivermis --db signatures.hsb ~/Downloads
 - `syscallx NUMBER...` — translate Linux x86-64 syscall numbers into readable explanations
 - `lsx [-aSr] [PATH]` — list entries with numeric permissions and recursive real sizes
 - `traceflow COMMAND [ARG...]` — trace syscall and child-process dependencies as a tree (Linux x86-64)
-- `syswatch [--interval SEC] [--count N] [--log DIR]` — combined CPU, memory, load, disk, and network dashboard (Linux)
+- `syswatch [--interval SEC] [--count N] [--log DIR] | --sar TEXT_FILE` — combined CPU, memory, load, disk, and network dashboard (Linux)
 - `sessionx [--terminate USER [--confirm]]` — list login sessions and owned processes, with guarded termination (Linux)
 - `procexp [PID]` — process explorer with ownership, memory, threads, executable, and descriptor counts (Linux)
 - `coreinfo` — hardware, kernel, CPU, page-size, and physical-memory summary
@@ -126,8 +135,8 @@ often contain API keys and other secrets.
 
 The Python `traceflow.py` edition uses the host's `strace` command on Linux;
 the C and Rust editions use native `ptrace` tracing. Linux `/proc` is required
-by both editions of `syswatch`, `sessionx`, and `procexp`. Other Python tools use
-only the standard library. Python 3.9 or newer is supported.
+by all three editions of `syswatch`, `sessionx`, and `procexp`. Other Python
+tools use only the standard library.
 
 ## Unix utility-suite mapping
 
@@ -154,6 +163,9 @@ operating-system credential stores.
 ## Antivermis threat scanner
 
 `antivermis` is a read-only threat-hunting scanner for Linux and macOS.
+The C and Rust editions apply the full rule set below; the Python edition
+checks the EICAR test file, signatures, miner strings and executables in
+temporary storage.
 It streams regular files through SHA-256, optionally checks a local signature
 database, and reports explainable indicators such as compound Stratum/miner
 strings, download-and-execute scripts, risky executables in temporary storage,
@@ -178,8 +190,8 @@ external database. Scans default to 100,000 files, 32 MiB per file, 1 GiB total,
 Symlinks, FIFOs, devices, and sockets are never followed or read.
 
 Database updates use a small, explicit manifest rather than downloading malware
-samples. Antivermis accepts only HTTPS URLs (`file://` is also available for
-offline testing), limits manifests to 64 KiB and databases to 16 MiB, verifies
+samples. Remote updates must use HTTPS; `file://` URLs are accepted for
+offline testing. Antivermis limits manifests to 64 KiB and databases to 16 MiB, verifies
 the database SHA-256, parses it before installation, and atomically replaces a
 regular destination with a user-only (`0600`) file. There is no project-operated
 signature feed yet: “latest” means the version published by the manifest URL you
@@ -253,14 +265,16 @@ the fallback build explicitly. The updater similarly auto-detects libcurl; run
 - Added `antivermis` with streaming SHA-256 signatures and bounded,
   explainable threat indicators plus opt-in, hash-verified database updates.
 - Added repeatable functional, oversized-input, and injection-resistance tests.
+- Added an independent Rust edition of all 32 tools and one command-line
+  contract for all 96 commands (2.0.0).
 
 See [CHANGELOG.md](CHANGELOG.md) for the dated development history.
 
 ## Safety and resource limits
 
 Report vulnerabilities privately using the [security policy](SECURITY.md).
-The [October security review](docs/SECURITY_REVIEW.md) records the applied GitHub
-controls, fixes, and remaining limitations.
+The [security review](docs/SECURITY_REVIEW.md) (October and December 2026)
+records the applied GitHub controls, fixes, and remaining limitations.
 
 Security limits:
 
@@ -280,8 +294,9 @@ Security limits:
   supported by the host compiler.
 
 Run `make check-all` for every edition's tests and `make sanitize` for the
-instrumented C memory-safety build. Build artifacts are ignored by Git and can be removed with
-`make clean`.
+instrumented C memory-safety build. Build artifacts are ignored by Git;
+`make clean` removes the C binaries in `bin/c`, and `cargo clean` in `rust/`
+removes the Rust build output.
 
 ## License
 

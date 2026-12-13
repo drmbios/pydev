@@ -47,7 +47,7 @@ are not a guarantee of no memory leaks, races, or undiscovered vulnerabilities.
 Dependency updates and dependency review are configured in this branch and
 take effect according to GitHub's default-branch workflow rules after merging.
 See [SECURITY.md](../SECURITY.md) for operating limits, including the remaining
-Python pathname-traversal race boundary and heuristic preview redaction.
+pathname-traversal race boundary and heuristic preview redaction.
 
 ## December 2026 three-edition review
 
@@ -62,5 +62,6 @@ running total within the budget.
 
 Known limits that remain: the Antivermis update manifest is not signed (TLS
 and the publisher are the trust boundary); the Rust edition has no HTTPS
-updater; the Python edition creates `write2file` outputs with mode `0600`
+updater; the Python Antivermis checks a smaller rule set than C and Rust (see
+[ANTIVERMIS_RULES.md](ANTIVERMIS_RULES.md)); the Python edition creates `write2file` outputs with mode `0600`
 while C and Rust use `0666` minus the umask; CI covers Linux only.

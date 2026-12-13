@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Build both editions and require real PQ interoperability
+      - name: Build the C edition and require real PQ interoperability (C and Python)
         env:
           PYDEV_REQUIRE_PQ: '1'
         run: make -j2 && PYTHONPATH=python python3 -m unittest discover -v -s tests -p test_quantum.py

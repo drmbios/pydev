@@ -23,7 +23,7 @@ def capabilities() -> dict:
             "inspect_process": {"supported": linux_proc, "reason": None if linux_proc else "requires Linux /proc"},
             "list_startup_entries": {"supported": platform.system() in ("Linux", "Darwin")},
             "scan_files": {"supported": True, "python_rules": ["AV-TEST-001", "AV-SIG-001", "AV-MINER-001", "AV-PATH-001"],
-                           "c_additional_rules": ["AV-FILE-001", "AV-FILE-002", "AV-FILE-004", "AV-PERSIST-001", "AV-PERSIST-002", "AV-ROOTKIT-001", "AV-MINER-002", "AV-DROPPER-001"]},
+                           "c_additional_rules": ["AV-FILE-001", "AV-FILE-002", "AV-FILE-003", "AV-FILE-004", "AV-PERSIST-001", "AV-PERSIST-002", "AV-ROOTKIT-001", "AV-MINER-002", "AV-DROPPER-001"]},
             "inspect_file": {"supported": True}, "get_directory_usage": {"supported": True},
             "find_hardlinks": {"supported": True},
             "gpu_telemetry": {"supported": bool(shutil.which("nvidia-smi")), "backend": "nvidia-smi" if shutil.which("nvidia-smi") else None},

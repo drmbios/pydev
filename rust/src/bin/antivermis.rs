@@ -19,7 +19,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 const TOOL: Tool = Tool {
     name: "antivermis",
     usage: "[--json] [--db FILE] [--max-files N] [--max-bytes MiB] [--system] PATH...\n       \
-antivermis --check-update MANIFEST_URL DATABASE\n       antivermis --update-db MANIFEST_URL DATABASE",
+antivermis --check-update MANIFEST_URL DATABASE\n       antivermis --update-db MANIFEST_URL DATABASE\n       \
+antivermis --update-capability",
     about: "Scan files and directories read-only for threat indicators: the EICAR test file, \
 SHA-256 signatures from an optional database (plain 'HASH LABEL' lines or ClamAV-style \
 'HASH:SIZE:LABEL' lines), risky permissions, executables in temporary or persistence locations, \

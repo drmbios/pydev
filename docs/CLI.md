@@ -2,8 +2,10 @@
 
 Every pydev tool exists in three independent editions: C (`c/`, built to
 `bin/c/NAME`), Python (`python/NAME.py`) and Rust (`rust/src/bin/NAME.rs`,
-built to `rust/target/release/NAME`). All 96 commands follow the same contract,
-and `tests/test_cli_contract.sh` (run by `make parity`) checks it in CI.
+built to `rust/target/release/NAME`). All 96 commands follow the same contract.
+`tests/test_cli_contract.sh` (run by `make parity` in CI) checks `--help` and
+`--version` for every command; the shared CLI suite and the Python tests check
+selected exit codes and error output.
 
 ## Standard options
 

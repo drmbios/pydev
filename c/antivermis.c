@@ -429,7 +429,8 @@ static int validate_database_path(const char *path) {
 static const struct pydev_tool tool = {"antivermis",
     "[--json] [--db FILE] [--max-files N] [--max-bytes MiB] [--system] PATH...\n"
     "       antivermis --check-update MANIFEST_URL DATABASE\n"
-    "       antivermis --update-db MANIFEST_URL DATABASE",
+    "       antivermis --update-db MANIFEST_URL DATABASE\n"
+    "       antivermis --update-capability",
     "Scan files and directories read-only for threat indicators: the EICAR test file, SHA-256 "
     "signatures from an optional database (plain 'HASH LABEL' lines or ClamAV-style "
     "'HASH:SIZE:LABEL' lines), risky permissions, executables in temporary or persistence "

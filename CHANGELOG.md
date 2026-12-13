@@ -3,9 +3,20 @@
 All notable project changes are recorded here. Dates use the Asia/Baku project
 timezone.
 
-## 2026-12-13 - 2.0.0
+## Unreleased
 
-### Added - Rust edition and three language sections
+### Fixed — documentation
+
+- README, `docs/`, the Pages site and help text corrected against the 2.0.0
+  code: which test suites cover which edition, Python-only options, the smaller
+  Python Antivermis rule set (now also listed for Rust), the pinned Rust
+  toolchain, three-edition paths in the quantum guide, and `make clean` scope.
+- `antivermis --help` in C and Rust now lists `--update-capability`, and
+  `get_capabilities` lists `AV-FILE-003` among the C-only rules.
+
+## 2026-12-13 — 2.0.0
+
+### Added — Rust edition and three language sections
 
 - The repository is now organised into three sections: `c/` (C11), `python/`
   (Python tools and the `pydev_ai` toolkit) and `rust/` (new).
