@@ -35,7 +35,13 @@ pub fn escape_os(value: &std::ffi::OsStr) -> String {
 pub fn question_marks(bytes: &[u8]) -> String {
     bytes
         .iter()
-        .map(|&byte| if (0x20..=0x7e).contains(&byte) { char::from(byte) } else { '?' })
+        .map(|&byte| {
+            if (0x20..=0x7e).contains(&byte) {
+                char::from(byte)
+            } else {
+                '?'
+            }
+        })
         .collect()
 }
 

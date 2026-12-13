@@ -9,14 +9,21 @@ use std::path::Path;
 /// blocking on FIFOs. Only regular files (and, when `allow_char_device` is
 /// set, character devices) are accepted. Regular files larger than `limit`
 /// are rejected before any data is read.
-pub fn open_checked(path: &Path, limit: u64, allow_char_device: bool) -> io::Result<(File, Metadata)> {
+pub fn open_checked(
+    path: &Path,
+    limit: u64,
+    allow_char_device: bool,
+) -> io::Result<(File, Metadata)> {
     let file = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
         .open(path)
         .map_err(|error| {
             if error.raw_os_error() == Some(libc::ELOOP) {
-                io::Error::new(io::ErrorKind::InvalidInput, "symbolic links are not followed")
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "symbolic links are not followed",
+                )
             } else {
                 error
             }
@@ -46,7 +53,10 @@ pub fn read_bounded(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     let mut data = Vec::with_capacity(usize::try_from(before.len()).unwrap_or(0));
     let read = (&file).take(limit + 1).read_to_end(&mut data)?;
     if read as u64 > limit {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, "input grew beyond the configured limit"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "input grew beyond the configured limit",
+        ));
     }
     let after = file.metadata()?;
     if before.dev() != after.dev()
@@ -55,7 +65,7 @@ pub fn read_bounded(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
         || before.mtime() != after.mtime()
         || before.mtime_nsec() != after.mtime_nsec()
     {
-        return Err(io::Error::new(io::ErrorKind::Other, "input changed while being read"));
+        return Err(io::Error::other("input changed while being read"));
     }
     Ok(data)
 }

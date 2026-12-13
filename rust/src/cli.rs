@@ -64,7 +64,11 @@ impl Tool {
 
     /// Report a usage error and exit with status 2.
     pub fn usage_error(&self, message: impl Display) -> ! {
-        eprintln!("{}: {}", self.name, crate::text::escape_str(&message.to_string()));
+        eprintln!(
+            "{}: {}",
+            self.name,
+            crate::text::escape_str(&message.to_string())
+        );
         eprintln!("usage: {} {}", self.name, self.usage);
         eprintln!("Try '{} --help' for more information.", self.name);
         process::exit(2);
@@ -78,13 +82,21 @@ impl Tool {
 
     /// Report a runtime failure and exit with status 1.
     pub fn fail(&self, message: impl Display) -> ! {
-        eprintln!("{}: {}", self.name, crate::text::escape_str(&message.to_string()));
+        eprintln!(
+            "{}: {}",
+            self.name,
+            crate::text::escape_str(&message.to_string())
+        );
         process::exit(1);
     }
 
     /// Print a non-fatal warning to stderr.
     pub fn warn(&self, message: impl Display) {
-        eprintln!("{}: {}", self.name, crate::text::escape_str(&message.to_string()));
+        eprintln!(
+            "{}: {}",
+            self.name,
+            crate::text::escape_str(&message.to_string())
+        );
     }
 }
 

@@ -13,11 +13,11 @@
 
 pub mod cli;
 pub mod input;
-pub mod text;
 pub mod jsonfmt;
 pub mod pq;
 pub mod quantum;
 pub mod sha256;
+pub mod text;
 
 /// Shared input-size ceiling, identical to `MAX_INPUT_SIZE` in `c/common.h`.
 pub const MAX_INPUT: u64 = 16 * 1024 * 1024;

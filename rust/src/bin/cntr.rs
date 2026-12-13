@@ -15,8 +15,9 @@ fn main() {
     if args.len() != 1 {
         TOOL.usage();
     }
-    let data = pydev::input::read_default(Path::new(&args[0]))
-        .unwrap_or_else(|error| TOOL.fail(format!("{}: {error}", pydev::text::escape_os(&args[0]))));
+    let data = pydev::input::read_default(Path::new(&args[0])).unwrap_or_else(|error| {
+        TOOL.fail(format!("{}: {error}", pydev::text::escape_os(&args[0])))
+    });
     let mut counts = [0u64; 26];
     for byte in data {
         if byte.is_ascii_alphabetic() {
