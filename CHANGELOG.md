@@ -5,6 +5,18 @@ timezone.
 
 ## Unreleased
 
+### Changed — project site
+
+- The Pages site is redesigned as one terminal-style page with eight keyboard
+  tabs (1–8, arrow keys), a typed demo that switches between the C, Python and
+  Rust editions, a searchable browser for all 32 tools, live `qsim` and
+  `qbudget` examples and a status line. It uses no web fonts or libraries, and
+  every panel still shows, stacked, without JavaScript.
+- The tool browser reads `docs/data.js`, which `scripts/site_data.py` generates
+  from the C tools' own `--help` output; `make site-data` refreshes it, and CI
+  runs `make site-data-check` so the site cannot drift from the code. Demo
+  output is recorded from C and checked against Python (and Rust when built).
+
 ### Fixed — documentation
 
 - README, `docs/`, the Pages site and help text corrected against the 2.0.0

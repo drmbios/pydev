@@ -28,6 +28,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
       - name: C edition - strict build and shared CLI test suite
         run: make clean && make -j2 && make c-check
+      - name: Site tool reference matches the tools' help text
+        run: make site-data-check
       - name: Python edition - unit, regression and CLI tests
         run: make python-check
       - name: MCP stdio integration
